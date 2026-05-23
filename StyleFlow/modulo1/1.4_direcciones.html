@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StyleFlow — Mis Direcciones</title>
+  <link rel="stylesheet" href="../styles.css">
+  <style>
+    .dir-layout { display:grid; grid-template-columns:1fr 360px; gap:2rem; align-items:start; }
+    @media(max-width:860px){ .dir-layout{ grid-template-columns:1fr; } }
+
+    /* Tarjeta de dirección */
+    .addr-card {
+      background:var(--bg-card); border:2px solid var(--border);
+      padding:1.25rem; margin-bottom:0.75rem;
+      transition:border-color 0.2s, box-shadow 0.2s;
+      position: relative;
+    }
+    .addr-card.default { border-color:var(--text); }
+    .addr-card:hover   { box-shadow:var(--shadow); }
+
+    .addr-card-header { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:0.5rem; }
+    .addr-card-name  { font-weight:700; font-size:0.92rem; display:flex; align-items:center; gap:0.5rem; }
+    .addr-card-text  { font-size:0.85rem; color:var(--text-muted); line-height:1.6; }
+
+    .default-badge {
+      font-size:0.65rem; font-weight:700; text-transform:uppercase; letter-spacing:0.08em;
+      background:var(--text); color:#fff; padding:2px 8px; border-radius:2px;
+    }
+
+    .addr-actions { display:flex; gap:0.4rem; margin-top:0.85rem; align-items:center; }
+
+    /* Formulario lateral */
+    .form-panel {
+      background:var(--bg-card); border:1px solid var(--border); padding:1.75rem;
+      position:sticky; top:80px;
+    }
+    .form-panel-title {
+      font-family:'Playfair Display',serif; font-size:1.1rem; font-weight:600;
+      margin-bottom:1.25rem; padding-bottom:0.75rem; border-bottom:1px solid var(--border-soft);
+      display:flex; justify-content:space-between; align-items:center;
+    }
+
+    
+
+    /* Selector de estado (México) */
+    .estados-mx { /* mismo estilo que form-control */ }
+
+    .toast { position:fixed; bottom:2rem; right:2rem; background:var(--success); color:#fff; padding:0.75rem 1.25rem; border-radius:2px; font-size:0.85rem; font-weight:500; opacity:0; transform:translateY(10px); transition:all 0.3s; z-index:200; }
+    .toast.show { opacity:1; transform:translateY(0); }
+
+    /* Empty state inline */
+    .no-dirs {
+      text-align:center; padding:3rem 2rem;
+      background:var(--bg-card); border:1px solid var(--border);
+    }
+    .no-dirs h3 { font-family:'Playfair Display',serif; font-size:1.2rem; margin-bottom:0.5rem; }
+    .no-dirs p  { font-size:0.85rem; color:var(--text-muted); }
+  </style>
+</head>
+<body>
+<nav class="navbar">
+  <a class="navbar-brand" href="../modulo2/2.1_catalogo.html">Style<span>Flow</span></a>
+  <ul class="navbar-links">
+    <li><a href="../modulo2/2.1_catalogo.html">Catálogo</a></li>
+    <li><a href="1.3_perfil.html">Mi perfil</a></li>
+    <li><a href="1.4_direcciones.html" class="active">Direcciones</a></li>
+  </ul>
+</nav>
+<div class="loading-overlay" id="loading"><div class="spinner"></div></div>
+<div class="toast" id="toast"></div>
+
+<div class="container page-wrapper">
+  <div class="page-header">
+    <div class="eyebrow">Módulo 1 · Interfaz 1.4</div>
+    <h1>Mis Direcciones</h1>
+    <p>Administra las direcciones de entrega de tu cuenta</p>
+  </div>
+  <div class="alert" id="alertMsg"></div>
+
+  <div class="dir-layout">
+
+    <!-- ── Lista de direcciones ─────────────────────────── -->
+    <div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem">
+        <span class="text-small text-muted" id="dirCount">Cargando…</span>
+        <button class="btn btn-terra btn-sm" onclick="nuevaDireccion()">+ Nueva dirección</button>
+      </div>
+
+      <div id="addrList"></div>
+
+      <div class="no-dirs" id="noDirs" style="display:none">
+        <div style="font-size:2.5rem;margin-bottom:0.75rem;opacity:0.3">📍</div>
+        <h3>Sin direcciones</h3>
+        <p>Agrega tu primera dirección de entrega usando el formulario.</p>
+      </div>
+    </div>
+
+    <!-- ── Formulario ──────────────────────────────────── -->
+    <div class="form-panel">
+      <div class="form-panel-title">
+        <span id="formTitle">Nueva dirección</span>
+        <button class="btn btn-ghost btn-sm" onclick="cancelarForm()">✕</button>
+      </div>
+
+      <!-- Mapa OpenStreetMap — sin API key -->
+      <div id="mapaWrap" style="height:160px;border:1px solid var(--border);border-radius:2px;margin-bottom:1rem;overflow:hidden;display:none;position:relative">
+        <iframe id="mapaFrame" style="width:100%;height:100%;border:none" loading="lazy" referrerpolicy="no-referrer"></iframe>
+        <div id="mapaLoader" style="position:absolute;inset:0;background:var(--bg-soft);display:flex;align-items:center;justify-content:center;font-size:0.78rem;color:var(--text-muted)">
+          Buscando ubicación…
+        </div>
+      </div>
+
+      <div class="alert" id="formAlert"></div>
+
+      <div class="form-group">
+        <label class="form-label">Calle y número *</label>
+        <input type="text" id="f_calle" class="form-control" placeholder="Av. Reforma 123, Col. Centro">
+      </div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label">Ciudad *</label>
+          <input type="text" id="f_ciudad" class="form-control" placeholder="Ciudad de México">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Estado *</label>
+          <select id="f_estado" class="form-control estados-mx">
+            <option value="">— Seleccionar —</option>
+            <option>Aguascalientes</option><option>Baja California</option><option>Baja California Sur</option>
+            <option>Campeche</option><option>Chiapas</option><option>Chihuahua</option>
+            <option>Ciudad de México</option><option>Coahuila</option><option>Colima</option>
+            <option>Durango</option><option>Estado de México</option><option>Guanajuato</option>
+            <option>Guerrero</option><option>Hidalgo</option><option>Jalisco</option>
+            <option>Michoacán</option><option>Morelos</option><option>Nayarit</option>
+            <option>Nuevo León</option><option>Oaxaca</option><option>Puebla</option>
+            <option>Querétaro</option><option>Quintana Roo</option><option>San Luis Potosí</option>
+            <option>Sinaloa</option><option>Sonora</option><option>Tabasco</option>
+            <option>Tamaulipas</option><option>Tlaxcala</option><option>Veracruz</option>
+            <option>Yucatán</option><option>Zacatecas</option>
+          </select>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label">Código postal *</label>
+          <input type="text" id="f_cp" class="form-control" placeholder="06600" maxlength="5">
+        </div>
+        <div class="form-group">
+          <label class="form-label">País</label>
+          <input type="text" id="f_pais" class="form-control" value="México">
+        </div>
+      </div>
+      <div class="form-group" style="display:flex;align-items:center;gap:0.75rem">
+        <input type="checkbox" id="f_predeterminada" style="width:16px;height:16px;accent-color:var(--text)">
+        <label for="f_predeterminada" class="form-label" style="margin:0">Establecer como predeterminada</label>
+      </div>
+
+      <div style="display:flex;gap:0.6rem">
+        <button class="btn btn-terra" style="flex:1" onclick="guardarDireccion()">
+          <span id="btnLabel">Guardar dirección</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../config.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const loading = s => $('loading').classList.toggle('show', s);
+
+let ID_USUARIO=null, editingId=null, dirs=[];
+
+function showToast(msg,ok=true){ const t=$('toast'); t.textContent=msg; t.style.background=ok?'var(--success)':'var(--danger)'; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2500); }
+function showFormAlert(msg){ const el=$('formAlert'); el.className='alert alert-danger show'; el.textContent=msg; }
+function clearFormAlert(){ $('formAlert').className='alert'; }
+
+async function getUsuario(){
+  const saved=JSON.parse(sessionStorage.getItem('sf_user')||'null'); if(saved)return saved.id_usuario;
+  const { data:{user} }=await sb.auth.getUser();
+  if(user){ const { data }=await sb.from('usuario').select('id_usuario').eq('auth_id',user.id).single(); return data?.id_usuario; }
+  const { data }=await sb.from('comprador').select('id_usuario').limit(1).single();
+  return data?.id_usuario;
+}
+
+async function loadDirs(){
+  loading(true);
+  const { data }=await sb.from('direccion').select('*').eq('id_usuario',ID_USUARIO).order('predeterminada',{ascending:false});
+  loading(false);
+  dirs=data||[];
+  renderDirs();
+}
+
+function renderDirs(){
+  $('dirCount').textContent=`${dirs.length} dirección${dirs.length!==1?'es':''}`;
+  if(!dirs.length){ $('addrList').innerHTML=''; $('noDirs').style.display='block'; return; }
+  $('noDirs').style.display='none';
+  $('addrList').innerHTML=dirs.map(d=>`
+    <div class="addr-card ${d.predeterminada?'default':''}" id="acard_${d.id_direccion}">
+      <div class="addr-card-header">
+        <div class="addr-card-name">
+          📍 ${d.calle.split(',')[0]}
+          ${d.predeterminada?'<span class="default-badge">Predeterminada</span>':''}
+        </div>
+      </div>
+      <div class="addr-card-text">
+        ${d.calle}<br>
+        ${d.ciudad}, ${d.estado} ${d.codigo_postal}<br>
+        ${d.pais}
+      </div>
+      <div class="addr-actions">
+        <button class="btn btn-outline btn-sm" onclick="editarDir('${d.id_direccion}')">Editar</button>
+        ${!d.predeterminada?`<button class="btn btn-ghost btn-sm" onclick="setDefault('${d.id_direccion}')">Hacer predeterminada</button>`:''}
+        <button class="btn-icon danger" onclick="eliminarDir('${d.id_direccion}')" title="Eliminar" style="margin-left:auto">🗑</button>
+      </div>
+    </div>`).join('');
+}
+
+function nuevaDireccion(){
+  setTimeout(initMapaDefault, 100);
+  editingId=null;
+  $('formTitle').textContent='Nueva dirección';
+  $('btnLabel').textContent='Guardar dirección';
+  ['f_calle','f_ciudad','f_cp'].forEach(id=>$(id).value='');
+  $('f_estado').value=''; $('f_pais').value='México'; $('f_predeterminada').checked=false;
+  clearFormAlert();
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function cancelarForm(){ nuevaDireccion(); }
+
+function editarDir(id){
+  const d=dirs.find(x=>x.id_direccion===id); if(!d)return;
+  editingId=id;
+  $('formTitle').textContent='Editar dirección';
+  $('btnLabel').textContent='Actualizar';
+  $('f_calle').value=d.calle||''; $('f_ciudad').value=d.ciudad||'';
+  $('f_estado').value=d.estado||''; $('f_cp').value=d.codigo_postal||'';
+  $('f_pais').value=d.pais||'México'; $('f_predeterminada').checked=d.predeterminada;
+  clearFormAlert();
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+async function guardarDireccion(){
+  clearFormAlert();
+  const calle =$('f_calle').value.trim();
+  const ciudad=$('f_ciudad').value.trim();
+  const estado=$('f_estado').value;
+  const cp    =$('f_cp').value.trim();
+  if(!calle||!ciudad||!estado||!cp){ showFormAlert('Completa los campos obligatorios.'); return; }
+
+  const predeterminada=$('f_predeterminada').checked;
+  if(predeterminada){
+    await sb.from('direccion').update({predeterminada:false}).eq('id_usuario',ID_USUARIO);
+  }
+
+  const payload={ id_usuario:ID_USUARIO, calle, ciudad, estado, codigo_postal:cp, pais:$('f_pais').value.trim()||'México', predeterminada };
+  let error;
+
+  if(editingId){
+    ({ error }=await sb.from('direccion').update(payload).eq('id_direccion',editingId));
+  } else {
+    ({ error }=await sb.from('direccion').insert(payload));
+  }
+
+  if(error){ showFormAlert('Error: '+error.message); return; }
+
+  // Si es predeterminada, actualizar comprador
+  if(predeterminada){
+    const { data:newDir }=await sb.from('direccion').select('id_direccion').eq('id_usuario',ID_USUARIO).eq('predeterminada',true).single();
+    if(newDir){
+      await sb.from('comprador').update({id_direccion_default:newDir.id_direccion}).eq('id_usuario',ID_USUARIO);
+    }
+  }
+
+  showToast(editingId?'✓ Dirección actualizada':'✓ Dirección guardada');
+  cancelarForm();
+  await loadDirs();
+}
+
+async function setDefault(id){
+  await sb.from('direccion').update({predeterminada:false}).eq('id_usuario',ID_USUARIO);
+  await sb.from('direccion').update({predeterminada:true}).eq('id_direccion',id);
+  await sb.from('comprador').update({id_direccion_default:id}).eq('id_usuario',ID_USUARIO);
+  showToast('✓ Dirección predeterminada actualizada');
+  await loadDirs();
+}
+
+async function eliminarDir(id){
+  const d=dirs.find(x=>x.id_direccion===id);
+  if(d?.predeterminada&&!confirm('Esta es tu dirección predeterminada. ¿Seguro que deseas eliminarla?'))return;
+  if(!d?.predeterminada&&!confirm('¿Eliminar esta dirección?'))return;
+  const { error }=await sb.from('direccion').delete().eq('id_direccion',id);
+  if(error){ showToast('Error: '+error.message,false); return; }
+  showToast('Dirección eliminada');
+  await loadDirs();
+}
+
+(async()=>{ loading(true); ID_USUARIO=await getUsuario(); await loadDirs(); loading(false); })();
+
+// ── Mapa OSM embed via Nominatim (sin API key) ──────────────
+let mapaTimer = null;
+
+async function geocodificarYMostrar() {
+  const cp     = (document.getElementById('f_cp')     || {}).value || '';
+  const ciudad = (document.getElementById('f_ciudad') || {}).value || '';
+  const estado = (document.getElementById('f_estado') || {}).value || '';
+
+  if (!ciudad && !cp) return;
+
+  const query = [ciudad, estado, cp, 'México'].filter(Boolean).join(', ');
+  const wrap   = document.getElementById('mapaWrap');
+  const frame  = document.getElementById('mapaFrame');
+  const loader = document.getElementById('mapaLoader');
+
+  // Mostrar el contenedor con loader
+  wrap.style.display = 'block';
+  if (loader) loader.style.display = 'flex';
+
+  try {
+    const resp = await fetch(
+      'https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' +
+      encodeURIComponent(query),
+      { headers: { 'Accept-Language': 'es', 'User-Agent': 'StyleFlow/1.0' } }
+    );
+    const data = await resp.json();
+
+    if (!data || !data.length) {
+      if (loader) loader.textContent = 'Ubicación no encontrada';
+      return;
+    }
+
+    const lat = parseFloat(data[0].lat);
+    const lon = parseFloat(data[0].lon);
+    const delta = 0.008; // zoom nivel calle
+
+    // OSM embed con marcador
+    frame.src =
+      'https://www.openstreetmap.org/export/embed.html' +
+      '?bbox=' + (lon-delta) + ',' + (lat-delta) + ',' + (lon+delta) + ',' + (lat+delta) +
+      '&layer=mapnik' +
+      '&marker=' + lat + ',' + lon;
+
+    frame.onload = () => { if (loader) loader.style.display = 'none'; };
+
+  } catch (e) {
+    if (loader) loader.textContent = 'Sin conexión al mapa';
+  }
+}
+
+// Disparar al escribir con debounce
+['f_cp', 'f_ciudad', 'f_estado'].forEach(function(id) {
+  var el = document.getElementById(id);
+  if (!el) return;
+  el.addEventListener('input',  function() { clearTimeout(mapaTimer); mapaTimer = setTimeout(geocodificarYMostrar, 800); });
+  el.addEventListener('change', function() { clearTimeout(mapaTimer); mapaTimer = setTimeout(geocodificarYMostrar, 400); });
+});
+
+// Mostrar mapa de México por defecto al abrir el formulario
+function initMapaDefault() {
+  var wrap = document.getElementById('mapaWrap');
+  var frame = document.getElementById('mapaFrame');
+  var loader = document.getElementById('mapaLoader');
+  if (!wrap || !frame) return;
+  // Ciudad de México por defecto
+  frame.src =
+    'https://www.openstreetmap.org/export/embed.html' +
+    '?bbox=-99.2,-19.45,-99.0,-19.35' +
+    '&bbox=-99.25,19.25,-99.05,19.55' +
+    '&layer=mapnik';
+  // Usar lat/lon de CDMX
+  frame.src =
+    'https://www.openstreetmap.org/export/embed.html' +
+    '?bbox=-99.22,19.38,-99.10,19.47' +
+    '&layer=mapnik';
+  wrap.style.display = 'block';
+  frame.onload = () => { if (loader) loader.style.display = 'none'; };
+}
+</script>
+</body>
+</html>

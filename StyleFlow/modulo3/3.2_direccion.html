@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StyleFlow — Dirección de envío</title>
+  <link rel="stylesheet" href="../styles.css">
+  <style>
+    .checkout-layout {
+      display: grid;
+      grid-template-columns: 1fr 320px;
+      gap: 2rem;
+      align-items: start;
+    }
+    @media(max-width:860px){ .checkout-layout{ grid-template-columns:1fr; } }
+
+    /* Pasos de checkout */
+    .checkout-steps {
+      display: flex;
+      gap: 0;
+      margin-bottom: 2rem;
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .checkout-step {
+      flex: 1;
+      padding: 0.65rem 1rem;
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      text-align: center;
+      background: var(--bg-soft);
+      color: var(--text-muted);
+      border-right: 1px solid var(--border);
+      cursor: default;
+    }
+    .checkout-step:last-child { border-right: none; }
+    .checkout-step.active { background: var(--text); color: #fff; }
+    .checkout-step.done   { background: var(--success); color: #fff; }
+    .checkout-step a { color: inherit; }
+
+    /* Tarjetas de dirección */
+    .address-card {
+      background: var(--bg-card);
+      border: 2px solid var(--border);
+      padding: 1.25rem;
+      cursor: pointer;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      margin-bottom: 0.75rem;
+      position: relative;
+    }
+    .address-card:hover { border-color: var(--text-muted); }
+    .address-card.selected {
+      border-color: var(--text);
+      box-shadow: 0 0 0 3px rgba(12,48,27,0.1);
+    }
+    .address-card input[type=radio] { display:none; }
+    .address-check {
+      position: absolute; top: 1rem; right: 1rem;
+      width: 22px; height: 22px;
+      border: 2px solid var(--border);
+      border-radius: 50%;
+      display: flex; align-items:center; justify-content:center;
+      font-size: 0.75rem; color: transparent;
+      transition: all 0.2s;
+    }
+    .address-card.selected .address-check {
+      background: var(--text);
+      border-color: var(--text);
+      color: #fff;
+    }
+    .address-name {
+      font-weight: 600; font-size: 0.92rem; margin-bottom: 0.25rem;
+      display: flex; align-items:center; gap: 0.5rem;
+    }
+    .address-text { font-size: 0.85rem; color: var(--text-muted); line-height: 1.5; }
+    .address-actions { margin-top:0.75rem; display:flex; gap:0.5rem; }
+
+    /* Formulario nueva dirección */
+    .new-address-form {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      padding: 1.5rem;
+      margin-top: 1rem;
+      display: none;
+    }
+    .new-address-form.show { display: block; }
+    .new-address-title {
+      font-family:'Playfair Display',serif;
+      font-size:1.05rem; font-weight:600;
+      margin-bottom:1.25rem;
+    }
+
+    /* Mini resumen lateral */
+    .mini-summary {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      padding: 1.5rem;
+      position: sticky;
+      top: 80px;
+    }
+    .mini-summary-title {
+      font-family:'Playfair Display',serif;
+      font-size:1.05rem; font-weight:600;
+      margin-bottom:1rem;
+      padding-bottom:0.75rem;
+      border-bottom:1px solid var(--border-soft);
+    }
+    .mini-item {
+      display:flex; gap:0.75rem; align-items:center;
+      margin-bottom:0.75rem; font-size:0.82rem;
+    }
+    .mini-item-img {
+      width:44px; height:52px;
+      object-fit:cover;
+      border:1px solid var(--border);
+      flex-shrink:0;
+    }
+    .mini-item-img-ph {
+      width:44px; height:52px;
+      background:var(--bg-img);
+      border:1px solid var(--border);
+      display:flex;align-items:center;justify-content:center;
+      font-size:1rem; flex-shrink:0;
+    }
+    .mini-item-name { font-weight:500; line-height:1.3; }
+    .mini-item-var  { color:var(--text-muted); font-size:0.75rem; }
+    .mini-item-price { margin-left:auto; font-weight:600; white-space:nowrap; }
+    .mini-total-row {
+      display:flex; justify-content:space-between;
+      font-weight:700; font-size:1rem;
+      padding-top:0.75rem;
+      border-top:1px solid var(--border);
+      margin-top:0.5rem;
+    }
+  </style>
+</head>
+<body>
+
+<nav class="navbar">
+  <a class="navbar-brand" href="../modulo2/2.1_catalogo.html">Style<span>Flow</span></a>
+  <ul class="navbar-links">
+    <li><a href="../modulo2/2.1_catalogo.html">Catálogo</a></li>
+    <li><a href="3.1_carrito.html">🛒 Carrito</a></li>
+    <li><a href="3.5_mis_ordenes.html">Mis órdenes</a></li>
+  </ul>
+</nav>
+
+<div class="loading-overlay" id="loading"><div class="spinner"></div></div>
+
+<div class="container page-wrapper">
+
+  <!-- Pasos de checkout -->
+  <div class="checkout-steps">
+    <div class="checkout-step done"><a href="3.1_carrito.html">1. Carrito</a></div>
+    <div class="checkout-step active">2. Dirección</div>
+    <div class="checkout-step">3. Pago</div>
+    <div class="checkout-step">4. Confirmación</div>
+  </div>
+
+  <div class="page-header" style="padding-top:0">
+    <div class="eyebrow">Módulo 3 · Interfaz 3.2</div>
+    <h1>¿Dónde enviamos tu pedido?</h1>
+    <p>Elige una dirección guardada o agrega una nueva</p>
+  </div>
+
+  <div class="alert" id="alertMsg"></div>
+
+  <div class="checkout-layout">
+
+    <!-- ── Direcciones ────────────────────────────────────── -->
+    <div>
+      <div id="mapPreviewWrap" style="margin-bottom:1rem;display:none">
+  <div id="mapPreview" style="height:140px;border:1px solid var(--border);border-radius:2px"></div>
+</div>
+<div id="addressList">
+        <div style="text-align:center;padding:2rem;color:var(--text-muted)">Cargando direcciones…</div>
+      </div>
+
+      <!-- Botón agregar -->
+      <button class="btn btn-outline" style="margin-top:0.5rem" onclick="toggleNewForm()">
+        + Agregar nueva dirección
+      </button>
+
+      <!-- Formulario nueva dirección -->
+      <div class="new-address-form" id="newAddressForm">
+        <div class="new-address-title">Nueva dirección</div>
+
+        <div class="grid-2">
+          <div class="form-group" style="grid-column:1/-1">
+            <label class="form-label">Calle y número *</label>
+            <input type="text" id="na_calle" class="form-control" placeholder="Av. Reforma 123, Col. Centro">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Ciudad *</label>
+            <input type="text" id="na_ciudad" class="form-control" placeholder="Ciudad de México">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Estado *</label>
+            <input type="text" id="na_estado" class="form-control" placeholder="CDMX">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Código postal *</label>
+            <input type="text" id="na_cp" class="form-control" placeholder="06600">
+          </div>
+          <div class="form-group">
+            <label class="form-label">País</label>
+            <input type="text" id="na_pais" class="form-control" value="México">
+          </div>
+          <div class="form-group" style="grid-column:1/-1;display:flex;align-items:center;gap:0.75rem">
+            <input type="checkbox" id="na_default" style="width:16px;height:16px;accent-color:var(--text)">
+            <label for="na_default" class="form-label" style="margin:0">Establecer como dirección predeterminada</label>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:0.75rem">
+          <button class="btn btn-terra" onclick="saveNewAddress()">Guardar dirección</button>
+          <button class="btn btn-ghost" onclick="toggleNewForm()">Cancelar</button>
+        </div>
+      </div>
+
+      <!-- Botón continuar -->
+      <div style="margin-top:2rem">
+        <button class="btn btn-primary btn-lg" onclick="continuar()"
+                style="width:100%;justify-content:center">
+          Continuar al pago →
+        </button>
+      </div>
+    </div>
+
+    <!-- ── Mini resumen ───────────────────────────────────── -->
+    <div class="mini-summary">
+      <div class="mini-summary-title">Tu pedido</div>
+      <div id="miniItems"></div>
+      <hr class="divider" style="margin:0.5rem 0">
+      <div class="mini-total-row">
+        <span>Total</span>
+        <span id="miniTotal">—</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../config.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const loading = s => $('loading').classList.toggle('show', s);
+const fmt = n => '$' + Number(n).toLocaleString('es-MX',{minimumFractionDigits:2});
+
+let ID_USUARIO   = null;
+let selectedDirId = null;
+let addresses    = [];
+
+function showAlert(msg, type='danger'){
+  const el=$('alertMsg'); el.className=`alert alert-${type} show`; el.textContent=msg;
+  setTimeout(()=>el.classList.remove('show'),4000);
+}
+
+// ── Obtener usuario ─────────────────────────────────────────
+async function getUsuario(){
+  const { data:{ user } } = await sb.auth.getUser();
+  if(user){
+    const { data } = await sb.from('usuario').select('id_usuario').eq('auth_id',user.id).single();
+    return data?.id_usuario;
+  }
+  // Demo: primer comprador del seed
+  const { data } = await sb.from('comprador').select('id_usuario').limit(1).single();
+  return data?.id_usuario;
+}
+
+// ── Renderizar mini resumen ─────────────────────────────────
+function renderMiniSummary(){
+  const cart = JSON.parse(sessionStorage.getItem('sf_cart')||'[]');
+  const checkout = JSON.parse(sessionStorage.getItem('sf_checkout')||'{}');
+
+  $('miniItems').innerHTML = cart.slice(0,4).map(i=>`
+    <div class="mini-item">
+      ${i.imgUrl
+        ? `<img class="mini-item-img" src="${i.imgUrl}" alt="">`
+        : `<div class="mini-item-img-ph">🌿</div>`}
+      <div>
+        <div class="mini-item-name">${i.nombre}</div>
+        <div class="mini-item-var">${[i.talla,i.color].filter(Boolean).join(' · ')} · ×${i.cantidad}</div>
+      </div>
+      <div class="mini-item-price">${fmt(i.precio*i.cantidad)}</div>
+    </div>`).join('') +
+    (cart.length > 4 ? `<div class="text-small text-muted">y ${cart.length-4} más…</div>` : '');
+
+  $('miniTotal').textContent = checkout.total ? fmt(checkout.total) : '—';
+}
+
+// ── Cargar direcciones ──────────────────────────────────────
+async function loadAddresses(){
+  if(!ID_USUARIO) return;
+  const { data } = await sb.from('direccion')
+    .select('*').eq('id_usuario', ID_USUARIO).order('predeterminada', {ascending:false});
+  addresses = data || [];
+  renderAddresses();
+}
+
+function renderAddresses(){
+  const list = $('addressList');
+
+  if(addresses.length === 0){
+    list.innerHTML = `
+      <div style="padding:1.5rem;text-align:center;color:var(--text-muted);
+                  background:var(--bg-card);border:1px solid var(--border)">
+        No tienes direcciones guardadas. Agrega una para continuar.
+      </div>`;
+    return;
+  }
+
+  list.innerHTML = addresses.map(addr=>`
+    <div class="address-card ${selectedDirId===addr.id_direccion?'selected':''}"
+         id="addr_${addr.id_direccion}"
+         onclick="selectAddress('${addr.id_direccion}')">
+      <div class="address-check">✓</div>
+      <div class="address-name">
+        ${addr.calle.split(',')[0]}
+        ${addr.predeterminada?'<span class="badge badge-green">Predeterminada</span>':''}
+      </div>
+      <div class="address-text">
+        ${addr.calle}<br>
+        ${addr.ciudad}, ${addr.estado} ${addr.codigo_postal}<br>
+        ${addr.pais}
+      </div>
+      <div class="address-actions">
+        <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();editAddress('${addr.id_direccion}')">Editar</button>
+        <button class="btn btn-ghost btn-sm" style="color:var(--danger)"
+                onclick="event.stopPropagation();deleteAddress('${addr.id_direccion}')">Eliminar</button>
+      </div>
+    </div>`).join('');
+
+  // Auto-seleccionar predeterminada
+  if(!selectedDirId){
+    const def = addresses.find(a=>a.predeterminada) || addresses[0];
+    if(def) selectAddress(def.id_direccion, false);
+  }
+}
+
+function selectAddress(id, save=true){
+  selectedDirId = id;
+  document.querySelectorAll('.address-card').forEach(el=>{
+    el.classList.toggle('selected', el.id === `addr_${id}`);
+  });
+  if(save) sessionStorage.setItem('sf_dir_id', id);
+}
+
+// ── Toggle formulario nueva dirección ──────────────────────
+function toggleNewForm(){
+  $('newAddressForm').classList.toggle('show');
+}
+
+// ── Guardar nueva dirección ─────────────────────────────────
+async function saveNewAddress(){
+  const calle  = $('na_calle').value.trim();
+  const ciudad = $('na_ciudad').value.trim();
+  const estado = $('na_estado').value.trim();
+  const cp     = $('na_cp').value.trim();
+
+  if(!calle||!ciudad||!estado||!cp){ showAlert('Completa los campos obligatorios.'); return; }
+
+  const predeterminada = $('na_default').checked;
+
+  // Si será predeterminada, quitar la anterior
+  if(predeterminada){
+    await sb.from('direccion').update({predeterminada:false}).eq('id_usuario',ID_USUARIO);
+  }
+
+  const { data, error } = await sb.from('direccion').insert({
+    id_usuario:     ID_USUARIO,
+    calle, ciudad, estado,
+    codigo_postal:  cp,
+    pais:           $('na_pais').value.trim() || 'México',
+    predeterminada
+  }).select().single();
+
+  if(error){ showAlert('Error: '+error.message); return; }
+
+  addresses.push(data);
+  renderAddresses();
+  selectAddress(data.id_direccion);
+  toggleNewForm();
+  showAlert('✓ Dirección guardada', 'success');
+
+  // Limpiar form
+  ['na_calle','na_ciudad','na_estado','na_cp'].forEach(id=>$(id).value='');
+  $('na_default').checked=false;
+}
+
+// ── Eliminar dirección ──────────────────────────────────────
+async function deleteAddress(id){
+  if(!confirm('¿Eliminar esta dirección?')) return;
+  const { error } = await sb.from('direccion').delete().eq('id_direccion',id);
+  if(error){ showAlert('Error: '+error.message); return; }
+  addresses = addresses.filter(a=>a.id_direccion!==id);
+  if(selectedDirId===id) selectedDirId=null;
+  renderAddresses();
+}
+
+// ── Editar dirección (inline simple) ───────────────────────
+function editAddress(id){
+  const addr = addresses.find(a=>a.id_direccion===id);
+  if(!addr) return;
+  $('na_calle').value  = addr.calle;
+  $('na_ciudad').value = addr.ciudad;
+  $('na_estado').value = addr.estado;
+  $('na_cp').value     = addr.codigo_postal;
+  $('na_pais').value   = addr.pais;
+  $('newAddressForm').classList.add('show');
+  // Nota: para simplificar, al guardar crea una nueva. En producción se haría un UPDATE con el id.
+}
+
+// ── Continuar al pago ──────────────────────────────────────
+function continuar(){
+  if(!selectedDirId){ showAlert('Selecciona una dirección de envío.'); return; }
+  sessionStorage.setItem('sf_dir_id', selectedDirId);
+  window.location.href = '3.4_checkout.html';
+}
+
+// ── Init ────────────────────────────────────────────────────
+(async()=>{
+  loading(true);
+  ID_USUARIO = await getUsuario();
+  await loadAddresses();
+  renderMiniSummary();
+  loading(false);
+})();
+</script>
+
+</body>
+</html>

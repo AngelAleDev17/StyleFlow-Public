@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StyleFlow — Panel de Envíos</title>
+  <link rel="stylesheet" href="../styles.css">
+  <style>
+    /* KPIs */
+    .kpi-row {
+      display:grid; grid-template-columns:repeat(4,1fr);
+      gap:1rem; margin-bottom:2rem;
+    }
+    @media(max-width:700px){ .kpi-row{ grid-template-columns:1fr 1fr; } }
+    .kpi-card {
+      background:var(--bg-card); border:1px solid var(--border);
+      padding:1.1rem 1.25rem; cursor:pointer;
+      transition:border-color 0.2s;
+    }
+    .kpi-card:hover, .kpi-card.active { border-color:var(--text); }
+    .kpi-card.active { background:var(--text); color:#fff; }
+    .kpi-card.active .kpi-label { color:rgba(255,255,255,0.65); }
+    .kpi-label { font-size:0.68rem; font-weight:600; text-transform:uppercase; letter-spacing:0.12em; color:var(--text-muted); margin-bottom:0.3rem; }
+    .kpi-value { font-family:'Playfair Display',serif; font-size:1.5rem; font-weight:600; }
+
+    /* Toolbar */
+    .toolbar { display:flex; gap:0.75rem; flex-wrap:wrap; align-items:center; margin-bottom:1.25rem; }
+    .sw { position:relative; flex:1; min-width:200px; }
+    .sw input {
+      width:100%; background:var(--bg-card);
+      border:1.5px solid var(--border); border-radius:2px;
+      padding:0.55rem 0.9rem 0.55rem 2.1rem; font-size:0.88rem; color:var(--text);
+    }
+    .sw input:focus{ border-color:var(--text); outline:none; }
+    .si { position:absolute; left:0.65rem; top:50%; transform:translateY(-50%); color:var(--text-muted); font-size:0.85rem; }
+
+    /* Estado badges */
+    .es-PREPARANDO   { background:rgba(196,110,67,0.12); color:var(--terra-dark); }
+    .es-EN_TRANSITO  { background:rgba(41,130,189,0.12); color:#1a6a9a; }
+    .es-ENTREGADO    { background:rgba(45,106,79,0.12);  color:var(--success); }
+    .es-DEVUELTO     { background:rgba(155,34,38,0.1);   color:var(--danger); }
+
+    /* Inline estado select */
+    .estado-sel {
+      padding:3px 22px 3px 7px; font-size:0.78rem; font-weight:500;
+      border:1.5px solid var(--border); border-radius:2px;
+      background:var(--bg-soft); color:var(--text);
+      cursor:pointer; appearance:none;
+      background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%235d5854' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+      background-repeat:no-repeat; background-position:right 0.35rem center;
+    }
+    .estado-sel:focus { outline:none; border-color:var(--text); }
+
+    /* Carrier icon */
+    .carrier-icon-sm {
+      display:inline-flex; align-items:center; gap:4px;
+      font-size:0.82rem;
+    }
+
+    /* Toast */
+    .toast {
+      position:fixed; bottom:2rem; right:2rem;
+      background:var(--success); color:#fff;
+      padding:0.75rem 1.25rem; border-radius:2px;
+      font-size:0.85rem; font-weight:500;
+      opacity:0; transform:translateY(10px);
+      transition:all 0.3s; z-index:200;
+    }
+    .toast.show { opacity:1; transform:translateY(0); }
+
+    /* Stats por transportista */
+    .carrier-stats {
+      display:grid; grid-template-columns:repeat(5,1fr);
+      gap:0.6rem; margin-bottom:1.5rem;
+    }
+    @media(max-width:700px){ .carrier-stats{ grid-template-columns:1fr 1fr; } }
+    .cs-card {
+      background:var(--bg-card); border:1px solid var(--border);
+      padding:0.75rem; text-align:center; font-size:0.78rem;
+    }
+    .cs-icon  { font-size:1.2rem; margin-bottom:0.2rem; }
+    .cs-num   { font-weight:700; font-size:1rem; }
+    .cs-name  { color:var(--text-muted); font-size:0.68rem; }
+
+    /* Export */
+    .top-actions { display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem; }
+  </style>
+</head>
+<body>
+
+<nav class="navbar">
+  <a class="navbar-brand" href="../modulo2/2.1_catalogo.html">Style<span>Flow</span></a>
+  <ul class="navbar-links">
+    <li><a href="5.1_crear_envio.html">Crear envío</a></li>
+    <li><a href="5.2_actualizar_envio.html">Actualizar</a></li>
+    <li><a href="5.4_panel_envios.html" class="active">Panel</a></li>
+  </ul>
+</nav>
+
+<div class="loading-overlay" id="loading"><div class="spinner"></div></div>
+<div class="toast" id="toast"></div>
+
+<div class="container page-wrapper">
+
+  <div class="page-header">
+    <div class="eyebrow">Módulo 5 · Interfaz 5.4 · Admin / Vendedor</div>
+    <h1>Panel de Envíos</h1>
+    <p>Monitoreo logístico completo — filtra, actualiza y exporta</p>
+  </div>
+
+  <!-- KPIs clicables -->
+  <div class="kpi-row">
+    <div class="kpi-card" id="kpi_todos"      onclick="filtrarEstado('')">
+      <div class="kpi-label">Total envíos</div>
+      <div class="kpi-value" id="kv_total">—</div>
+    </div>
+    <div class="kpi-card" id="kpi_PREPARANDO" onclick="filtrarEstado('PREPARANDO')">
+      <div class="kpi-label">Preparando</div>
+      <div class="kpi-value" id="kv_prep" style="color:var(--terra)">—</div>
+    </div>
+    <div class="kpi-card" id="kpi_EN_TRANSITO" onclick="filtrarEstado('EN_TRANSITO')">
+      <div class="kpi-label">En tránsito</div>
+      <div class="kpi-value" id="kv_trans" style="color:#1a6a9a">—</div>
+    </div>
+    <div class="kpi-card" id="kpi_ENTREGADO"  onclick="filtrarEstado('ENTREGADO')">
+      <div class="kpi-label">Entregados</div>
+      <div class="kpi-value" id="kv_ent" style="color:var(--success)">—</div>
+    </div>
+  </div>
+
+  <!-- Stats por transportista -->
+  <div class="carrier-stats" id="carrierStats"></div>
+
+  <!-- Toolbar -->
+  <div class="toolbar">
+    <div class="sw">
+      <span class="si">🔍</span>
+      <input type="text" id="searchInput" placeholder="Buscar guía, transportista, orden…">
+    </div>
+    <select class="form-control" id="estadoFilter" style="width:auto">
+      <option value="">Todos los estados</option>
+      <option value="PREPARANDO">Preparando</option>
+      <option value="EN_TRANSITO">En tránsito</option>
+      <option value="ENTREGADO">Entregado</option>
+      <option value="DEVUELTO">Devuelto</option>
+    </select>
+    <select class="form-control" id="carrierFilter" style="width:auto">
+      <option value="">Todos los transportistas</option>
+      <option value="DHL">DHL</option>
+      <option value="FedEx">FedEx</option>
+      <option value="Estafeta">Estafeta</option>
+      <option value="Redpack">Redpack</option>
+      <option value="UPS">UPS</option>
+    </select>
+    <input type="date" id="fechaDesde" class="form-control" style="width:auto">
+    <input type="date" id="fechaHasta" class="form-control" style="width:auto">
+  </div>
+
+  <!-- Acciones superiores -->
+  <div class="top-actions">
+    <span class="text-small text-muted" id="resultCount">—</span>
+    <div style="display:flex;gap:0.5rem">
+      <a href="5.1_crear_envio.html" class="btn btn-terra btn-sm">+ Nuevo envío</a>
+      <button class="btn btn-outline btn-sm" onclick="exportCSV()">↓ CSV</button>
+    </div>
+  </div>
+
+  <!-- Tabla -->
+  <div class="table-wrap">
+    <table id="enviosTable">
+      <thead>
+        <tr>
+          <th>Guía</th>
+          <th>Orden</th>
+          <th>Transportista</th>
+          <th>Estado</th>
+          <th>Estimado</th>
+          <th>Entregado</th>
+          <th>Peso</th>
+          <th>Cambiar estado</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="tableBody">
+        <tr><td colspan="9" style="text-align:center;padding:3rem;color:var(--text-muted)">Cargando…</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="empty-state" id="emptyState" style="display:none">
+    <div class="empty-icon">🚚</div>
+    <h3>Sin envíos</h3>
+    <p>No hay envíos que coincidan con los filtros.</p>
+  </div>
+
+  <div class="pagination" id="pagination"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../config.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const loading = s => $('loading').classList.toggle('show', s);
+
+let allEnvios  = [];
+const PAGE_SIZE= 18;
+let currentPage= 1;
+let estadoF='', carrierF='', searchF='', fechaD='', fechaH='';
+
+const ESTADO_LABEL = {
+  PREPARANDO:'Preparando', EN_TRANSITO:'En tránsito',
+  ENTREGADO:'Entregado',   DEVUELTO:'Devuelto'
+};
+const CARRIER_ICON = {
+  DHL:'🟡', FedEx:'🟠', Estafeta:'🔵', Redpack:'🔴', UPS:'🟤'
+};
+const fmtDate = d => d ? new Date(d).toLocaleDateString('es-MX',{day:'2-digit',month:'short',year:'numeric'}) : '—';
+
+function showToast(msg, ok=true){
+  const t=$('toast'); t.textContent=msg;
+  t.style.background=ok?'var(--success)':'var(--danger)';
+  t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2500);
+}
+
+// ── Cargar todos los envíos ─────────────────────────────────
+async function loadEnvios(){
+  loading(true);
+  const { data, error } = await sb.from('envio')
+    .select('id_envio, id_orden, numero_guia, transportista, estado_envio, fecha_estimada, fecha_real, peso_kg')
+    .order('id_envio', {ascending:false});
+  loading(false);
+  if(error){ console.error(error); return; }
+  allEnvios = data || [];
+  updateKPIs();
+  renderCarrierStats();
+  renderTable();
+}
+
+// ── KPIs ────────────────────────────────────────────────────
+function updateKPIs(){
+  const counts={PREPARANDO:0,EN_TRANSITO:0,ENTREGADO:0,DEVUELTO:0};
+  allEnvios.forEach(e=>{ if(counts[e.estado_envio]!==undefined) counts[e.estado_envio]++; });
+  $('kv_total').textContent = allEnvios.length;
+  $('kv_prep').textContent  = counts.PREPARANDO;
+  $('kv_trans').textContent = counts.EN_TRANSITO;
+  $('kv_ent').textContent   = counts.ENTREGADO;
+}
+
+// ── Stats por transportista ─────────────────────────────────
+function renderCarrierStats(){
+  const carriers=['DHL','FedEx','Estafeta','Redpack','UPS'];
+  $('carrierStats').innerHTML = carriers.map(c=>{
+    const count = allEnvios.filter(e=>e.transportista===c).length;
+    return `<div class="cs-card">
+      <div class="cs-icon">${CARRIER_ICON[c]||'📦'}</div>
+      <div class="cs-num">${count}</div>
+      <div class="cs-name">${c}</div>
+    </div>`;
+  }).join('');
+}
+
+// ── Filtrar ─────────────────────────────────────────────────
+function filtered(){
+  return allEnvios.filter(e=>{
+    if(estadoF  && e.estado_envio  !== estadoF) return false;
+    if(carrierF && e.transportista !== carrierF) return false;
+    if(searchF  && !(
+      (e.numero_guia||'').toLowerCase().includes(searchF)||
+      (e.transportista||'').toLowerCase().includes(searchF)||
+      (e.id_orden||'').toLowerCase().includes(searchF)
+    )) return false;
+    if(fechaD && e.fecha_estimada && new Date(e.fecha_estimada)<new Date(fechaD)) return false;
+    if(fechaH && e.fecha_estimada && new Date(e.fecha_estimada)>new Date(fechaH+'T23:59:59')) return false;
+    return true;
+  });
+}
+
+// ── Renderizar tabla ────────────────────────────────────────
+function renderTable(){
+  const data = filtered();
+  $('resultCount').textContent=`${data.length} envío${data.length!==1?'s':''}`;
+
+  if(data.length===0){
+    $('enviosTable').style.display='none';
+    $('emptyState').style.display='block';
+    $('pagination').innerHTML=''; return;
+  }
+  $('enviosTable').style.display='table';
+  $('emptyState').style.display='none';
+
+  const start=(currentPage-1)*PAGE_SIZE;
+  const paged=data.slice(start,start+PAGE_SIZE);
+
+  $('tableBody').innerHTML=paged.map(e=>{
+    const icon=CARRIER_ICON[e.transportista]||'📦';
+    const shortOrden=(e.id_orden||'').substring(0,8).toUpperCase();
+    const nextEstados=['PREPARANDO','EN_TRANSITO','ENTREGADO','DEVUELTO'].filter(s=>s!==e.estado_envio);
+
+    return `<tr id="envrow_${e.id_envio}">
+      <td style="font-family:monospace;font-size:0.75rem;font-weight:600">${e.numero_guia||'—'}</td>
+      <td style="font-family:monospace;font-size:0.75rem"># ${shortOrden}</td>
+      <td>
+        <span class="carrier-icon-sm">${icon} ${e.transportista||'—'}</span>
+      </td>
+      <td><span class="badge es-${e.estado_envio}">${ESTADO_LABEL[e.estado_envio]||e.estado_envio}</span></td>
+      <td style="font-size:0.8rem;white-space:nowrap">${fmtDate(e.fecha_estimada)}</td>
+      <td style="font-size:0.8rem;white-space:nowrap">${fmtDate(e.fecha_real)}</td>
+      <td style="font-size:0.8rem">${e.peso_kg?e.peso_kg+'kg':'—'}</td>
+      <td>
+        <select class="estado-sel" onchange="cambiarEstado('${e.id_envio}','${e.id_orden}',this.value,this)">
+          <option value="">Cambiar…</option>
+          ${nextEstados.map(s=>`<option value="${s}">${ESTADO_LABEL[s]}</option>`).join('')}
+        </select>
+      </td>
+      <td>
+        <div style="display:flex;gap:0.3rem">
+          <a href="5.3_seguimiento.html?id_orden=${e.id_orden}" class="btn-icon" title="Rastrear">🔍</a>
+          <a href="5.2_actualizar_envio.html?id_envio=${e.id_envio}" class="btn-icon" title="Editar">✏️</a>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+
+  renderPagination(data.length);
+}
+
+// ── Cambiar estado ──────────────────────────────────────────
+async function cambiarEstado(idEnvio, idOrden, nuevoEstado, sel){
+  if(!nuevoEstado) return;
+  const payload = { estado_envio: nuevoEstado };
+  if(nuevoEstado==='ENTREGADO') payload.fecha_real = new Date().toISOString();
+
+  const { error } = await sb.from('envio').update(payload).eq('id_envio',idEnvio);
+  if(error){ showToast('Error: '+error.message,false); sel.value=''; return; }
+
+  // Sync orden
+  if(nuevoEstado==='ENTREGADO'){
+    await sb.from('orden').update({estado:'ENTREGADO'}).eq('id_orden',idOrden);
+  } else if(nuevoEstado==='EN_TRANSITO'){
+    await sb.from('orden').update({estado:'EN_PREPARACION'}).eq('id_orden',idOrden);
+  }
+
+  const e=allEnvios.find(x=>x.id_envio===idEnvio);
+  if(e){ e.estado_envio=nuevoEstado; if(nuevoEstado==='ENTREGADO') e.fecha_real=new Date().toISOString(); }
+
+  updateKPIs();
+  renderCarrierStats();
+  renderTable();
+  showToast(`✓ Estado actualizado a "${ESTADO_LABEL[nuevoEstado]}"`);
+}
+
+// ── Filtrar por KPI ─────────────────────────────────────────
+function filtrarEstado(estado){
+  document.querySelectorAll('.kpi-card').forEach(c=>c.classList.remove('active'));
+  const map={'':'kpi_todos','PREPARANDO':'kpi_PREPARANDO','EN_TRANSITO':'kpi_EN_TRANSITO','ENTREGADO':'kpi_ENTREGADO'};
+  if(map[estado]) $(map[estado]).classList.add('active');
+  estadoF = $('estadoFilter').value = estado;
+  currentPage=1; renderTable();
+}
+
+// ── Paginación ──────────────────────────────────────────────
+function renderPagination(total){
+  const pages=Math.ceil(total/PAGE_SIZE);
+  const pg=$('pagination');
+  if(pages<=1){ pg.innerHTML=''; return; }
+  let html=`<button class="page-btn" onclick="goPage(${currentPage-1})" ${currentPage===1?'disabled':''}>‹</button>`;
+  for(let i=1;i<=pages;i++) html+=`<button class="page-btn ${i===currentPage?'active':''}" onclick="goPage(${i})">${i}</button>`;
+  html+=`<button class="page-btn" onclick="goPage(${currentPage+1})" ${currentPage===pages?'disabled':''}>›</button>`;
+  pg.innerHTML=html;
+}
+function goPage(n){ currentPage=n; renderTable(); window.scrollTo({top:0,behavior:'smooth'}); }
+
+// ── Export CSV ──────────────────────────────────────────────
+function exportCSV(){
+  const data=filtered();
+  const header='Guía,Orden,Transportista,Estado,Estimado,Entregado,Peso_kg\n';
+  const rows=data.map(e=>
+    [e.numero_guia||'',e.id_orden||'',e.transportista||'',e.estado_envio||'',
+     e.fecha_estimada||'',e.fecha_real||'',e.peso_kg||''].join(',')
+  ).join('\n');
+  const blob=new Blob([header+rows],{type:'text/csv'});
+  const url=URL.createObjectURL(blob); const a=document.createElement('a');
+  a.href=url; a.download='styleflow_envios.csv'; a.click(); URL.revokeObjectURL(url);
+}
+
+// ── Eventos ─────────────────────────────────────────────────
+$('estadoFilter').addEventListener('change',e=>{ estadoF=e.target.value; currentPage=1; renderTable(); });
+$('carrierFilter').addEventListener('change',e=>{ carrierF=e.target.value; currentPage=1; renderTable(); });
+$('fechaDesde').addEventListener('change',e=>{ fechaD=e.target.value; currentPage=1; renderTable(); });
+$('fechaHasta').addEventListener('change',e=>{ fechaH=e.target.value; currentPage=1; renderTable(); });
+let st;
+$('searchInput').addEventListener('input',e=>{
+  clearTimeout(st); st=setTimeout(()=>{ searchF=e.target.value.trim().toLowerCase(); currentPage=1; renderTable(); },350);
+});
+
+loadEnvios();
+</script>
+</body>
+</html>

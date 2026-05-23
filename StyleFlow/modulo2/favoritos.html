@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StyleFlow — Favoritos</title>
+  <link rel="stylesheet" href="../styles.css">
+  <style>
+    .fav-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:1.5rem; }
+    .fav-card { background:var(--bg-card); border:1px solid var(--border); overflow:hidden; position:relative; }
+    .fav-img  { width:100%; height:260px; object-fit:cover; display:block; }
+    .fav-img-ph { width:100%; height:260px; background:var(--bg-img); display:flex; align-items:center; justify-content:center; font-size:2.5rem; color:var(--text-muted); }
+    .fav-info { padding:1rem; }
+    .fav-tienda { font-size:0.72rem; font-weight:600; text-transform:uppercase; letter-spacing:0.1em; color:var(--terra); margin-bottom:0.2rem; }
+    .fav-nombre { font-family:"Playfair Display",serif; font-size:1rem; margin-bottom:0.5rem; }
+    .fav-precio { font-weight:700; font-size:1rem; }
+    .btn-remove-fav { position:absolute; top:0.6rem; right:0.6rem; width:28px; height:28px; background:rgba(255,255,255,0.9); border:none; border-radius:50%; cursor:pointer; font-size:0.85rem; display:flex; align-items:center; justify-content:center; }
+    .btn-remove-fav:hover { background:#fff; color:var(--danger); }
+  </style>
+</head>
+<body>
+<nav class="navbar">
+  <a class="navbar-brand" href="../modulo2/2.1_catalogo.html">Style<span>Flow</span></a>
+  <ul class="navbar-links">
+    <li><a href="../modulo2/2.1_catalogo.html">Catálogo</a></li>
+    <li><a href="../modulo3/3.1_carrito.html">🛒 Carrito <span class="cart-badge-nav" style="background:var(--terra);color:#fff;border-radius:10px;padding:1px 7px;font-size:0.7rem;font-weight:700"></span></a></li>
+    <li><a href="favoritos.html" class="active">♥ Favoritos</a></li>
+  </ul>
+</nav>
+<div class="container page-wrapper">
+  <div class="page-header">
+    <div class="eyebrow">Mi cuenta</div>
+    <h1>Mis Favoritos</h1>
+    <p>Piezas que guardaste para más tarde</p>
+  </div>
+  <div id="favGrid" class="fav-grid"></div>
+  <div class="empty-state" id="emptyState" style="display:none">
+    <div class="empty-icon">♡</div>
+    <h3>Sin favoritos aún</h3>
+    <p>Toca el corazón en cualquier producto para guardarlo aquí.</p>
+    <a href="../modulo2/2.1_catalogo.html" class="btn btn-terra">Explorar catálogo</a>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../modulo2/config.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+function render(){
+  const favs = JSON.parse(localStorage.getItem('sf_favs')||'[]');
+  if(!favs.length){ $('emptyState').style.display='block'; $('favGrid').innerHTML=''; return; }
+  $('emptyState').style.display='none';
+  $('favGrid').innerHTML = favs.map((f,i) => `
+    <div class="fav-card" id="fav_${i}">
+      <button class="btn-remove-fav" onclick="remove(${i})" title="Quitar">✕</button>
+      ${f.imgUrl
+        ? `<a href="../modulo2/2.2_detalle.html?id=${f.id}"><img class="fav-img" src="${f.imgUrl}" alt="${f.nombre}" onerror="this.style.display='none'"></a>`
+        : `<a href="../modulo2/2.2_detalle.html?id=${f.id}"><div class="fav-img-ph">🌿</div></a>`}
+      <div class="fav-info">
+        <div class="fav-tienda">${f.tienda||''}</div>
+        <div class="fav-nombre">${f.nombre}</div>
+        <div class="fav-precio">${f.precio||''}</div>
+        <a href="../modulo2/2.2_detalle.html?id=${f.id}" class="btn btn-primary btn-sm" style="margin-top:0.75rem;width:100%;justify-content:center">Ver producto</a>
+      </div>
+    </div>`).join('');
+  // update cart badge
+  var cart=JSON.parse(localStorage.getItem('sf_cart')||'[]');
+  document.querySelectorAll('.cart-badge-nav').forEach(b=>b.textContent=cart.reduce((s,i)=>s+i.cantidad,0)||'');
+}
+function remove(i){
+  const favs=JSON.parse(localStorage.getItem('sf_favs')||'[]');
+  favs.splice(i,1);
+  localStorage.setItem('sf_favs',JSON.stringify(favs));
+  render();
+}
+render();
+</script>
+</body>
+</html>

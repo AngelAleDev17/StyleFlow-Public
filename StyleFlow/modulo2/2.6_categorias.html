@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StyleFlow — Gestión de Categorías</title>
+  <link rel="stylesheet" href="../styles.css">
+  <style>
+    .layout-2col {
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 2rem;
+      align-items: start;
+    }
+    @media(max-width:860px){ .layout-2col{ grid-template-columns:1fr; } }
+
+    /* Formulario lateral */
+    .form-panel {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      padding: 1.75rem;
+      position: sticky;
+      top: 80px;
+    }
+    .form-panel-title {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.2rem;
+      font-weight: 600;
+      margin-bottom: 1.5rem;
+      padding-bottom: 0.75rem;
+      border-bottom: 1px solid var(--border-soft);
+    }
+
+    /* Árbol de categorías */
+    .tree-container {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+    }
+    .tree-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.82rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text-muted);
+    }
+
+    /* Categoría raíz */
+    .cat-root {
+      border-bottom: 1px solid var(--border-soft);
+    }
+    .cat-root:last-child { border-bottom: none; }
+
+    .cat-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.7rem 1.25rem;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .cat-row:hover { background: rgba(206,191,166,0.15); }
+
+    .cat-row-left {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      flex: 1;
+    }
+    .cat-toggle-icon {
+      font-size: 0.65rem;
+      color: var(--text-muted);
+      width: 14px;
+      transition: transform 0.2s;
+      flex-shrink: 0;
+    }
+    .cat-toggle-icon.open { transform: rotate(90deg); }
+
+    .cat-name {
+      font-weight: 500;
+      font-size: 0.9rem;
+    }
+    .cat-name.inactive { color: var(--text-muted); text-decoration: line-through; }
+
+    .cat-count {
+      font-size: 0.72rem;
+      background: var(--bg-soft);
+      color: var(--text-muted);
+      padding: 2px 8px;
+      border-radius: 10px;
+      font-weight: 600;
+    }
+
+    .cat-actions {
+      display: flex;
+      gap: 0.3rem;
+      opacity: 0;
+      transition: opacity 0.15s;
+    }
+    .cat-row:hover .cat-actions { opacity: 1; }
+
+    .btn-cat-action {
+      width: 26px; height: 26px;
+      border: 1.5px solid var(--border);
+      background: var(--bg-card);
+      border-radius: 2px;
+      cursor: pointer;
+      font-size: 0.75rem;
+      display: flex; align-items:center; justify-content:center;
+      color: var(--text-muted);
+      transition: all 0.15s;
+    }
+    .btn-cat-action:hover       { border-color: var(--text); color: var(--text); }
+    .btn-cat-action.danger:hover{ border-color: var(--danger); color: var(--danger); }
+
+    /* Subcategorías */
+    .cat-children {
+      display: none;
+      background: rgba(244,243,239,0.5);
+      border-top: 1px solid var(--border-soft);
+    }
+    .cat-children.open { display: block; }
+
+    .subcat-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.55rem 1.25rem 0.55rem 2.75rem;
+      border-bottom: 1px solid rgba(206,191,166,0.3);
+      transition: background 0.15s;
+    }
+    .subcat-row:last-child { border-bottom: none; }
+    .subcat-row:hover { background: rgba(206,191,166,0.12); }
+    .subcat-row:hover .cat-actions { opacity: 1; }
+
+    .subcat-name {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      font-weight: 400;
+    }
+    .subcat-name.inactive { text-decoration: line-through; opacity: 0.6; }
+
+    /* Inline edit */
+    .inline-edit-wrap {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      flex: 1;
+    }
+    .inline-input {
+      flex: 1;
+      background: var(--bg-card);
+      border: 1.5px solid var(--text);
+      border-radius: 2px;
+      padding: 3px 8px;
+      font-size: 0.85rem;
+      color: var(--text);
+      max-width: 200px;
+    }
+    .inline-input:focus { outline: none; }
+
+    /* Stats row */
+    .stats-mini {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 0.75rem;
+      margin-bottom: 1.5rem;
+    }
+    .stat-mini-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      padding: 0.85rem 1rem;
+      text-align: center;
+    }
+    .stat-mini-num {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.5rem;
+      font-weight: 600;
+    }
+    .stat-mini-label {
+      font-size: 0.68rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text-muted);
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed; bottom: 2rem; right: 2rem;
+      background: var(--text); color: #fff;
+      padding: 0.75rem 1.25rem; border-radius: 2px;
+      font-size: 0.85rem; font-weight: 500;
+      opacity: 0; transform: translateY(10px);
+      transition: all 0.3s; z-index: 200;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+  </style>
+</head>
+<body>
+
+<nav class="navbar">
+  <a class="navbar-brand" href="2.1_catalogo.html">Style<span>Flow</span></a>
+  <ul class="navbar-links">
+    <li><a href="2.1_catalogo.html">Catálogo</a></li>
+    <li><a href="2.3_mis_productos.html">Mis productos</a></li>
+    <li><a href="2.4_publicar.html">Publicar</a></li>
+    <li><a href="2.6_categorias.html" class="active">Categorías</a></li>
+  </ul>
+</nav>
+
+<div class="loading-overlay" id="loading"><div class="spinner"></div></div>
+<div class="toast" id="toast"></div>
+
+<div class="container page-wrapper">
+
+  <div class="page-header">
+    <div class="eyebrow">Módulo 2 · Interfaz 2.6 · Administrador</div>
+    <h1>Gestión de Categorías</h1>
+    <p>Organiza el árbol de categorías del catálogo — crea, edita, activa y desactiva</p>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats-mini" id="statsRow">
+    <div class="stat-mini-card">
+      <div class="stat-mini-num" id="statTotal">—</div>
+      <div class="stat-mini-label">Total</div>
+    </div>
+    <div class="stat-mini-card">
+      <div class="stat-mini-num" id="statRaiz">—</div>
+      <div class="stat-mini-label">Raíz</div>
+    </div>
+    <div class="stat-mini-card">
+      <div class="stat-mini-num" id="statActivas" style="color:var(--success)">—</div>
+      <div class="stat-mini-label">Activas</div>
+    </div>
+  </div>
+
+  <div class="layout-2col">
+
+    <!-- ── FORMULARIO ────────────────────────────────────── -->
+    <div class="form-panel">
+      <div class="form-panel-title" id="formTitle">Nueva categoría</div>
+
+      <div class="alert" id="formAlert"></div>
+
+      <div class="form-group">
+        <label class="form-label">Nombre *</label>
+        <input type="text" id="fNombre" class="form-control" placeholder="Ej: Ropa de trabajo">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Categoría padre <span class="text-small">(vacío = categoría raíz)</span></label>
+        <select id="fPadre" class="form-control">
+          <option value="">— Categoría raíz —</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" style="display:flex;align-items:center;gap:0.6rem">
+          <input type="checkbox" id="fActiva" checked style="width:16px;height:16px;accent-color:var(--success)">
+          Categoría activa
+        </label>
+      </div>
+
+      <div style="display:flex;gap:0.6rem">
+        <button class="btn btn-terra" style="flex:1" onclick="saveCategoria()">
+          Guardar categoría
+        </button>
+        <button class="btn btn-ghost" onclick="resetForm()">✕</button>
+      </div>
+
+      <hr class="divider">
+
+      <p class="text-small text-muted">
+        Las categorías <strong>desactivadas</strong> siguen existiendo en la base de datos pero no aparecen en el catálogo ni en los filtros de búsqueda.
+      </p>
+    </div>
+
+    <!-- ── ÁRBOL ──────────────────────────────────────────── -->
+    <div>
+      <div class="tree-container" id="categoryTree">
+        <div class="tree-header">
+          <span>Árbol de categorías</span>
+          <span id="treeCount" class="text-small">—</span>
+        </div>
+        <div id="treeBody">
+          <div style="padding:2rem;text-align:center;color:var(--text-muted)">Cargando…</div>
+        </div>
+      </div>
+
+      <div class="empty-state" id="emptyState" style="display:none">
+        <div class="empty-icon">🗂️</div>
+        <h3>Sin categorías</h3>
+        <p>Crea tu primera categoría usando el formulario de la izquierda.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../config.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const loading = s => $('loading').classList.toggle('show', s);
+
+let allCats   = [];        // todas las categorías flat
+let editingId = null;      // si estamos editando
+let openNodes = new Set(); // ids de nodos abiertos
+
+// ── Toast ───────────────────────────────────────────────────
+function showToast(msg, ok = true) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.style.background = ok ? 'var(--success)' : 'var(--danger)';
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+function showFormAlert(msg, type = 'danger') {
+  const el = $('formAlert');
+  el.className = `alert alert-${type} show`;
+  el.textContent = msg;
+}
+function clearFormAlert() { $('formAlert').className = 'alert'; $('formAlert').textContent = ''; }
+
+// ── Cargar categorías ───────────────────────────────────────
+async function loadCategorias() {
+  loading(true);
+
+  const { data, error } = await sb
+    .from('categoria')
+    .select('id_categoria, nombre, id_categoria_padre, activa')
+    .order('nombre');
+
+  loading(false);
+
+  if (error) { showToast('Error al cargar: ' + error.message, false); return; }
+
+  allCats = data || [];
+  updateStats();
+  populatePadreSelect();
+  renderTree();
+}
+
+// ── Stats ───────────────────────────────────────────────────
+function updateStats() {
+  $('statTotal').textContent  = allCats.length;
+  $('statRaiz').textContent   = allCats.filter(c => !c.id_categoria_padre).length;
+  $('statActivas').textContent= allCats.filter(c => c.activa).length;
+  $('treeCount').textContent  = `${allCats.length} categorías`;
+}
+
+// ── Select de categoría padre ───────────────────────────────
+function populatePadreSelect() {
+  const sel = $('fPadre');
+  const prev = sel.value;
+  sel.innerHTML = '<option value="">— Categoría raíz —</option>';
+  allCats
+    .filter(c => !c.id_categoria_padre)
+    .forEach(c => {
+      const opt = document.createElement('option');
+      opt.value = c.id_categoria;
+      opt.textContent = c.nombre + (c.activa ? '' : ' (inactiva)');
+      sel.appendChild(opt);
+    });
+  if (prev) sel.value = prev;
+}
+
+// ── Renderizar árbol ────────────────────────────────────────
+function renderTree() {
+  const raices = allCats.filter(c => !c.id_categoria_padre);
+
+  if (raices.length === 0) {
+    $('treeBody').innerHTML = '';
+    $('emptyState').style.display = 'block';
+    return;
+  }
+
+  $('emptyState').style.display = 'none';
+  const body = $('treeBody');
+  body.innerHTML = '';
+
+  raices.forEach(cat => {
+    const hijas = allCats.filter(c => c.id_categoria_padre === cat.id_categoria);
+    const isOpen = openNodes.has(cat.id_categoria);
+
+    const rootDiv = document.createElement('div');
+    rootDiv.className = 'cat-root';
+    rootDiv.id = `cat_${cat.id_categoria}`;
+
+    rootDiv.innerHTML = `
+      <div class="cat-row" onclick="toggleNode('${cat.id_categoria}')">
+        <div class="cat-row-left">
+          ${hijas.length > 0
+            ? `<span class="cat-toggle-icon ${isOpen?'open':''}">▶</span>`
+            : `<span class="cat-toggle-icon" style="color:transparent">▶</span>`
+          }
+          <span class="cat-name ${!cat.activa?'inactive':''}">${cat.nombre}</span>
+          ${hijas.length > 0 ? `<span class="cat-count">${hijas.length}</span>` : ''}
+          ${!cat.activa ? `<span class="badge badge-muted">Inactiva</span>` : ''}
+        </div>
+        <div class="cat-actions">
+          <button class="btn-cat-action" onclick="editCategoria(event,'${cat.id_categoria}')" title="Editar">✏️</button>
+          <button class="btn-cat-action" onclick="toggleActiva(event,'${cat.id_categoria}',${!cat.activa})"
+                  title="${cat.activa?'Desactivar':'Activar'}">
+            ${cat.activa ? '🔒' : '🔓'}
+          </button>
+        </div>
+      </div>
+      <div class="cat-children ${isOpen?'open':''}" id="children_${cat.id_categoria}">
+        ${hijas.map(h => `
+          <div class="subcat-row">
+            <div class="cat-row-left" style="padding-left:0">
+              <span style="color:var(--border);font-size:0.8rem;margin-right:2px">└</span>
+              <span class="subcat-name ${!h.activa?'inactive':''}">${h.nombre}</span>
+              ${!h.activa ? `<span class="badge badge-muted" style="font-size:0.6rem">Inactiva</span>` : ''}
+            </div>
+            <div class="cat-actions">
+              <button class="btn-cat-action" onclick="editCategoria(event,'${h.id_categoria}')" title="Editar">✏️</button>
+              <button class="btn-cat-action" onclick="toggleActiva(event,'${h.id_categoria}',${!h.activa})"
+                      title="${h.activa?'Desactivar':'Activar'}">
+                ${h.activa ? '🔒' : '🔓'}
+              </button>
+            </div>
+          </div>`
+        ).join('')}
+        <div style="padding:0.5rem 1.25rem 0.5rem 2.75rem">
+          <button class="btn btn-ghost btn-sm" onclick="prepareSubcat(event,'${cat.id_categoria}','${cat.nombre}')">
+            + Subcategoría en "${cat.nombre}"
+          </button>
+        </div>
+      </div>`;
+
+    body.appendChild(rootDiv);
+  });
+}
+
+// ── Toggle nodo árbol ───────────────────────────────────────
+function toggleNode(id) {
+  const el = document.getElementById(`children_${id}`);
+  const icon = document.querySelector(`#cat_${id} .cat-toggle-icon`);
+  if (!el) return;
+  if (openNodes.has(id)) {
+    openNodes.delete(id);
+    el.classList.remove('open');
+    icon?.classList.remove('open');
+  } else {
+    openNodes.add(id);
+    el.classList.add('open');
+    icon?.classList.add('open');
+  }
+}
+
+// ── Preparar formulario para subcategoría ───────────────────
+function prepareSubcat(e, idPadre, nombrePadre) {
+  e.stopPropagation();
+  resetForm();
+  $('fPadre').value = idPadre;
+  $('fNombre').focus();
+  $('formTitle').textContent = `Subcategoría en "${nombrePadre}"`;
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// ── Editar categoría ────────────────────────────────────────
+function editCategoria(e, id) {
+  e.stopPropagation();
+  const cat = allCats.find(c => c.id_categoria === id);
+  if (!cat) return;
+
+  editingId = id;
+  $('formTitle').textContent = 'Editar categoría';
+  $('fNombre').value = cat.nombre;
+  $('fPadre').value  = cat.id_categoria_padre || '';
+  $('fActiva').checked = cat.activa;
+
+  $('fNombre').focus();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// ── Guardar (INSERT o UPDATE) ───────────────────────────────
+async function saveCategoria() {
+  clearFormAlert();
+  const nombre = $('fNombre').value.trim();
+  if (!nombre) { showFormAlert('El nombre es obligatorio.'); return; }
+
+  const payload = {
+    nombre,
+    id_categoria_padre: $('fPadre').value || null,
+    activa: $('fActiva').checked
+  };
+
+  let error;
+
+  if (editingId) {
+    ({ error } = await sb.from('categoria').update(payload).eq('id_categoria', editingId));
+  } else {
+    ({ error } = await sb.from('categoria').insert(payload));
+  }
+
+  if (error) { showFormAlert('Error: ' + error.message); return; }
+
+  showToast(editingId ? '✓ Categoría actualizada' : '✓ Categoría creada');
+  resetForm();
+  await loadCategorias();
+}
+
+// ── Toggle activa/inactiva ──────────────────────────────────
+async function toggleActiva(e, id, nuevoEstado) {
+  e.stopPropagation();
+  const { error } = await sb.from('categoria').update({ activa: nuevoEstado }).eq('id_categoria', id);
+  if (error) { showToast('Error: ' + error.message, false); return; }
+
+  const cat = allCats.find(c => c.id_categoria === id);
+  if (cat) cat.activa = nuevoEstado;
+
+  showToast(nuevoEstado ? '✓ Categoría activada' : 'Categoría desactivada');
+  renderTree();
+  updateStats();
+}
+
+// ── Reset formulario ────────────────────────────────────────
+function resetForm() {
+  editingId = null;
+  $('fNombre').value  = '';
+  $('fPadre').value   = '';
+  $('fActiva').checked = true;
+  $('formTitle').textContent = 'Nueva categoría';
+  clearFormAlert();
+}
+
+// ── Init ────────────────────────────────────────────────────
+(async () => {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) {
+    window.location.href = '../modulo1/1.2_login.html';
+    return;
+  }
+loadCategorias();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StyleFlow — Carrito</title>
+  <link rel="stylesheet" href="../styles.css">
+  <style>
+    .cart-layout {
+      display: grid;
+      grid-template-columns: 1fr 360px;
+      gap: 2rem;
+      align-items: start;
+    }
+    @media(max-width:900px){ .cart-layout{ grid-template-columns:1fr; } }
+
+    /* Item del carrito */
+    .cart-item {
+      display: grid;
+      grid-template-columns: 90px 1fr auto;
+      gap: 1.25rem;
+      align-items: start;
+      padding: 1.25rem;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      margin-bottom: 0.75rem;
+      transition: opacity 0.3s;
+    }
+    .cart-item.removing { opacity: 0; transform: translateX(-10px); transition: all 0.3s; }
+
+    .cart-img {
+      width: 90px; height: 110px;
+      object-fit: cover;
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .cart-img-ph {
+      width: 90px; height: 110px;
+      background: var(--bg-img);
+      border: 1px solid var(--border);
+      display: flex; align-items:center; justify-content:center;
+      font-size: 1.8rem; color: var(--text-muted); flex-shrink:0;
+    }
+
+    .cart-info { display:flex; flex-direction:column; gap:0.3rem; }
+    .cart-store { font-size:0.7rem; font-weight:600; text-transform:uppercase; letter-spacing:0.12em; color:var(--terra); }
+    .cart-name  { font-family:'Playfair Display',serif; font-size:1rem; font-weight:400; line-height:1.3; }
+    .cart-variants { font-size:0.78rem; color:var(--text-muted); }
+
+    .cart-stock-warn {
+      font-size:0.75rem; color:var(--terra);
+      background:rgba(196,110,67,0.1);
+      padding:3px 8px; border-radius:2px;
+      display:inline-block; margin-top:0.25rem;
+    }
+
+    /* Cantidad */
+    .qty-control {
+      display: flex;
+      align-items: center;
+      gap: 0;
+      border: 1.5px solid var(--border);
+      border-radius: 2px;
+      overflow: hidden;
+      width: fit-content;
+      margin-top: 0.75rem;
+    }
+    .qty-btn {
+      width: 30px; height: 30px;
+      background: var(--bg-soft);
+      border: none;
+      cursor: pointer;
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--text);
+      transition: background 0.15s;
+      display:flex; align-items:center; justify-content:center;
+    }
+    .qty-btn:hover { background: var(--border); }
+    .qty-btn:disabled { opacity:0.3; pointer-events:none; }
+    .qty-val {
+      width: 36px; height: 30px;
+      text-align: center;
+      font-size: 0.88rem;
+      font-weight: 600;
+      border: none;
+      border-left: 1.5px solid var(--border);
+      border-right: 1.5px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text);
+    }
+
+    /* Precio + eliminar */
+    .cart-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 0.5rem;
+      min-width: 90px;
+    }
+    .cart-price { font-size:1.05rem; font-weight:600; }
+    .cart-unit-price { font-size:0.75rem; color:var(--text-muted); }
+    .btn-remove {
+      background: none; border: none; cursor: pointer;
+      color: var(--text-muted); font-size: 0.75rem;
+      font-weight:600; text-transform:uppercase; letter-spacing:0.08em;
+      transition: color 0.2s;
+      padding:0;
+    }
+    .btn-remove:hover { color: var(--danger); }
+
+    /* Resumen panel */
+    .summary-panel {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      padding: 1.5rem;
+      position: sticky;
+      top: 80px;
+    }
+    .summary-title {
+      font-family:'Playfair Display',serif;
+      font-size:1.15rem; font-weight:600;
+      margin-bottom:1.25rem;
+      padding-bottom:0.75rem;
+      border-bottom:1px solid var(--border-soft);
+    }
+    .summary-row {
+      display:flex; justify-content:space-between;
+      font-size:0.88rem; margin-bottom:0.6rem; color:var(--text-muted);
+    }
+    .summary-row.total {
+      font-size:1.05rem; font-weight:700;
+      color:var(--text); margin-top:1rem;
+      padding-top:1rem; border-top:1px solid var(--border);
+    }
+    .summary-row .val { font-weight:600; color:var(--text); }
+    .summary-row.descuento .val { color:var(--success); }
+
+    /* Cupón */
+    .cupon-row {
+      display:flex; gap:0.5rem; margin:1rem 0;
+    }
+    .cupon-row input { flex:1; }
+    .cupon-badge {
+      display:flex; align-items:center; justify-content:space-between;
+      background:rgba(45,106,79,0.08);
+      border:1px solid rgba(45,106,79,0.2);
+      border-radius:2px; padding:6px 10px;
+      font-size:0.78rem; color:var(--success); font-weight:600;
+      margin-bottom:0.75rem;
+    }
+    .cupon-badge button { background:none; border:none; cursor:pointer; color:var(--text-muted); font-size:0.9rem; }
+
+    /* Carrito vacío */
+    .cart-empty {
+      text-align:center; padding:5rem 2rem;
+      background:var(--bg-card); border:1px solid var(--border);
+    }
+    .cart-empty-icon { font-size:3.5rem; margin-bottom:1rem; opacity:0.3; }
+    .cart-empty h3 { font-family:'Playfair Display',serif; font-size:1.4rem; margin-bottom:0.5rem; }
+    .cart-empty p  { color:var(--text-muted); font-size:0.88rem; margin-bottom:1.5rem; }
+
+    /* Alert de stock */
+    .stock-alert-banner {
+      background:rgba(196,110,67,0.1); border:1px solid rgba(196,110,67,0.3);
+      border-left:3px solid var(--terra);
+      padding:0.75rem 1rem; font-size:0.82rem; color:var(--terra-dark);
+      margin-bottom:1rem; font-weight:500;
+    }
+  </style>
+</head>
+<body>
+
+<nav class="navbar">
+  <a class="navbar-brand" href="../modulo2/2.1_catalogo.html">Style<span>Flow</span></a>
+  <ul class="navbar-links">
+    <li><a href="../modulo2/2.1_catalogo.html">Catálogo</a></li>
+    <li><a href="3.1_carrito.html" class="active">🛒 Carrito <span class="cart-badge-nav" id="cartBadge" style="background:var(--terra);color:#fff;border-radius:10px;padding:1px 6px;font-size:0.7rem;margin-left:2px"></span></a></li>
+    <li><a href="3.5_mis_ordenes.html">Mis órdenes</a></li>
+  </ul>
+</nav>
+
+<div class="loading-overlay" id="loading"><div class="spinner"></div></div>
+
+<div class="container page-wrapper">
+
+  <div class="page-header">
+    <div class="eyebrow">Módulo 3 · Interfaz 3.1</div>
+    <h1>Tu Carrito</h1>
+    <p id="cartSubtitle">Verifica tus piezas antes de continuar</p>
+  </div>
+
+  <!-- Banner de stock -->
+  <div id="stockBanner" style="display:none" class="stock-alert-banner"></div>
+
+  <!-- Carrito vacío -->
+  <div class="cart-empty" id="emptyCart" style="display:none">
+    <div class="cart-empty-icon">🛒</div>
+    <h3>Tu carrito está vacío</h3>
+    <p>Explora el catálogo y agrega las piezas que te inspiren.</p>
+    <a href="../modulo2/2.1_catalogo.html" class="btn btn-terra btn-lg">Ir al catálogo</a>
+  </div>
+
+  <!-- Layout carrito + resumen -->
+  <div class="cart-layout" id="cartLayout" style="display:none">
+
+    <!-- ── Items ──────────────────────────────────────────── -->
+    <div>
+      <div id="cartItems"></div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:1rem">
+        <a href="../modulo2/2.1_catalogo.html" class="btn btn-ghost">
+          ← Seguir comprando
+        </a>
+        <button class="btn btn-outline" onclick="clearCart()">Vaciar carrito</button>
+      </div>
+    </div>
+
+    <!-- ── Resumen de orden ───────────────────────────────── -->
+    <div class="summary-panel">
+      <div class="summary-title">Resumen del pedido</div>
+
+      <!-- Cupón -->
+      <div id="cuponSection">
+        <div class="cupon-row">
+          <input type="text" id="cuponInput" class="form-control" placeholder="Código de cupón" style="text-transform:uppercase">
+          <button class="btn btn-outline btn-sm" onclick="aplicarCupon()">Aplicar</button>
+        </div>
+        <div id="cuponMsg"></div>
+      </div>
+      <div id="cuponApplied" style="display:none"></div>
+
+      <hr class="divider" style="margin:0.75rem 0">
+
+      <div class="summary-row">
+        <span>Subtotal (<span id="itemCount">0</span> artículos)</span>
+        <span class="val" id="sumSubtotal">$0.00</span>
+      </div>
+      <div class="summary-row descuento" id="rowDescuento" style="display:none">
+        <span>Descuento cupón</span>
+        <span class="val" id="sumDescuento">−$0.00</span>
+      </div>
+      <div class="summary-row">
+        <span>Envío</span>
+        <span class="val" id="sumEnvio">$0.00</span>
+      </div>
+      <div class="summary-row total">
+        <span>Total</span>
+        <span id="sumTotal">$0.00</span>
+      </div>
+
+      <a href="../modulo3/3.2_direccion.html" class="btn btn-terra btn-lg" id="btnCheckout"
+         style="width:100%;justify-content:center;margin-top:1.25rem;display:none">
+        Continuar al pago →
+      </a>
+      <p class="text-small text-muted mt-1" style="text-align:center">
+        Pago seguro · Devoluciones en 30 días
+      </p>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../config.js"></script>
+<script>
+// ── Estado del carrito (sessionStorage) ────────────────────
+// Formato: [{id_sku, nombre, tienda, talla, color, precio, cantidad, stock, imgUrl}]
+const CART_KEY = 'sf_cart';
+
+let cart     = [];
+let cupon    = null;  // {codigo, tipo_descuento, valor, id_cupon}
+const ENV_BASE = 99;  // costo fijo de envío MXN
+
+const $ = id => document.getElementById(id);
+const loading = s => $('loading').classList.toggle('show', s);
+const fmt = n => '$' + Number(n).toLocaleString('es-MX', { minimumFractionDigits:2 });
+
+// ── Leer carrito desde sessionStorage ──────────────────────
+function readCart() {
+  try { cart = JSON.parse(localStorage.getItem(CART_KEY) || '[]'); }
+  catch { cart = []; }
+}
+
+function saveCart() {
+  localStorage.setItem(CART_KEY, JSON.stringify(cart));
+}
+
+// ── Verificar stock en Supabase para cada SKU del carrito ──
+async function verifyStock() {
+  if (cart.length === 0) return;
+  const ids = cart.map(i => i.id_sku);
+  const { data } = await sb.from('sku_variante')
+    .select('id_sku, stock_disponible, precio_variante, producto(nombre, imagen_producto(url, orden), vendedor(nombre_tienda))')
+    .in('id_sku', ids);
+
+  const warnings = [];
+  (data || []).forEach(sku => {
+    const item = cart.find(c => c.id_sku === sku.id_sku);
+    if (!item) return;
+
+    // Actualizar precio y stock desde BD (puede haber cambiado)
+    item.precio = sku.precio_variante;
+    item.stock  = sku.stock_disponible;
+
+    // Imagen desde BD
+    const imgs = (sku.producto?.imagen_producto || []).sort((a,b)=>a.orden-b.orden);
+    item.imgUrl = imgs[0]?.url || item.imgUrl || null;
+    item.nombre  = sku.producto?.nombre || item.nombre;
+    item.tienda  = sku.producto?.vendedor?.nombre_tienda || item.tienda;
+
+    if (item.cantidad > sku.stock_disponible) {
+      item.cantidad = sku.stock_disponible;
+      if (item.cantidad === 0) {
+        warnings.push(`"${item.nombre}" ya no tiene stock y fue removido del carrito.`);
+      } else {
+        warnings.push(`"${item.nombre}": cantidad ajustada a ${item.cantidad} (stock disponible).`);
+      }
+    }
+  });
+
+  // Remover sin stock
+  cart = cart.filter(i => i.cantidad > 0);
+  saveCart();
+
+  if (warnings.length > 0) {
+    const banner = $('stockBanner');
+    banner.innerHTML = '⚠ ' + warnings.join(' · ');
+    banner.style.display = 'block';
+  }
+}
+
+// ── Calcular totales ───────────────────────────────────────
+function calcTotals() {
+  const subtotal = cart.reduce((s, i) => s + i.precio * i.cantidad, 0);
+  const envio    = cart.length > 0 ? ENV_BASE : 0;
+  let descuento  = 0;
+
+  if (cupon) {
+    if (cupon.tipo_descuento === 'PORCENTAJE') {
+      descuento = Math.round(subtotal * (cupon.valor / 100) * 100) / 100;
+    } else {
+      descuento = Math.min(cupon.valor, subtotal);
+    }
+  }
+
+  const total = subtotal - descuento + envio;
+
+  $('itemCount').textContent  = cart.reduce((s,i)=>s+i.cantidad, 0);
+  $('sumSubtotal').textContent = fmt(subtotal);
+  $('sumEnvio').textContent    = fmt(envio);
+  $('sumTotal').textContent    = fmt(total);
+
+  if (descuento > 0) {
+    $('rowDescuento').style.display = 'flex';
+    $('sumDescuento').textContent   = '−' + fmt(descuento);
+  } else {
+    $('rowDescuento').style.display = 'none';
+  }
+
+  // Guardar en sessionStorage para checkout
+  sessionStorage.setItem('sf_checkout', JSON.stringify({
+    subtotal, descuento, envio, total,
+    cupon: cupon ? cupon.id_cupon : null,
+    cuponCodigo: cupon?.codigo
+  }));
+
+  return { subtotal, descuento, envio, total };
+}
+
+// ── Renderizar items ───────────────────────────────────────
+function renderCart() {
+  readCart();
+
+  const container = $('cartItems');
+  const badge     = $('cartBadge');
+  const totalItems = cart.reduce((s,i)=>s+i.cantidad,0);
+  badge.textContent = totalItems || '';
+
+  if (cart.length === 0) {
+    $('emptyCart').style.display  = 'block';
+    $('cartLayout').style.display = 'none';
+    $('cartSubtitle').textContent = 'Tu carrito está vacío';
+    return;
+  }
+
+  $('emptyCart').style.display  = 'none';
+  $('cartLayout').style.display = 'grid';
+  $('btnCheckout').style.display = 'flex';
+  $('cartSubtitle').textContent  = `${totalItems} artículo${totalItems!==1?'s':''} en tu carrito`;
+
+  container.innerHTML = cart.map((item, idx) => `
+    <div class="cart-item" id="cartItem_${idx}">
+      ${item.imgUrl
+        ? `<img class="cart-img" src="${item.imgUrl}" alt="${item.nombre}" onerror="this.style.display='none'">`
+        : `<div class="cart-img-ph">🌿</div>`}
+
+      <div class="cart-info">
+        <div class="cart-store">${item.tienda || ''}</div>
+        <div class="cart-name">${item.nombre}</div>
+        <div class="cart-variants">
+          ${[item.talla && `Talla: ${item.talla}`, item.color && `Color: ${item.color}`].filter(Boolean).join(' · ')}
+        </div>
+        ${item.stock <= 5 && item.stock > 0
+          ? `<span class="cart-stock-warn">⚠ Solo quedan ${item.stock}</span>` : ''}
+
+        <div class="qty-control">
+          <button class="qty-btn" onclick="updateQty(${idx},-1)" ${item.cantidad<=1?'disabled':''}>−</button>
+          <span class="qty-val">${item.cantidad}</span>
+          <button class="qty-btn" onclick="updateQty(${idx},+1)" ${item.cantidad>=item.stock?'disabled':''}>+</button>
+        </div>
+      </div>
+
+      <div class="cart-right">
+        <div class="cart-price">${fmt(item.precio * item.cantidad)}</div>
+        <div class="cart-unit-price">${fmt(item.precio)} c/u</div>
+        <button class="btn-remove" onclick="removeItem(${idx})">Eliminar</button>
+      </div>
+    </div>`).join('');
+
+  calcTotals();
+}
+
+// ── Actualizar cantidad ────────────────────────────────────
+function updateQty(idx, delta) {
+  cart[idx].cantidad = Math.max(1, Math.min(cart[idx].stock, cart[idx].cantidad + delta));
+  saveCart();
+  renderCart();
+}
+
+// ── Eliminar item ──────────────────────────────────────────
+function removeItem(idx) {
+  const el = $(`cartItem_${idx}`);
+  if (el) {
+    el.classList.add('removing');
+    setTimeout(() => {
+      cart.splice(idx, 1);
+      saveCart();
+      renderCart();
+    }, 280);
+  }
+}
+
+// ── Vaciar carrito ─────────────────────────────────────────
+function clearCart() {
+  if (!confirm('¿Vaciar todo el carrito?')) return;
+  cart  = [];
+  cupon = null;
+  localStorage.removeItem(CART_KEY);
+  localStorage.removeItem('sf_cart');
+  sessionStorage.removeItem('sf_cupon');
+  sessionStorage.removeItem('sf_checkout');
+  // Reset cupón en UI
+  const cuponSection  = document.getElementById('cuponSection');
+  const cuponApplied  = document.getElementById('cuponApplied');
+  const cuponInput    = document.getElementById('cuponInput');
+  if (cuponSection) cuponSection.style.display  = 'block';
+  if (cuponApplied) cuponApplied.style.display  = 'none';
+  if (cuponInput)   cuponInput.value = '';
+  // Reset badge
+  const badge = document.getElementById('cartBadge');
+  if (badge) badge.textContent = '';
+  document.querySelectorAll('.cart-badge-nav').forEach(b => b.textContent = '');
+  renderCart();
+}
+
+// ── Aplicar cupón ──────────────────────────────────────────
+async function aplicarCupon() {
+  const codigo = $('cuponInput').value.trim().toUpperCase();
+  if (!codigo) return;
+
+  const $msg = $('cuponMsg');
+  $msg.innerHTML = '<span style="font-size:0.78rem;color:var(--text-muted)">Verificando…</span>';
+
+  const { data, error } = await sb
+    .from('cupon')
+    .select('id_cupon, codigo, tipo_descuento, valor, fecha_inicio, fecha_fin, usos_actuales, usos_maximos, activo')
+    .eq('codigo', codigo)
+    .single();
+
+  if (error || !data) {
+    $msg.innerHTML = `<span style="font-size:0.78rem;color:var(--danger)">✕ Cupón no encontrado.</span>`;
+    return;
+  }
+
+  const now = new Date();
+  if (!data.activo) {
+    $msg.innerHTML = `<span style="font-size:0.78rem;color:var(--danger)">✕ Este cupón no está activo.</span>`; return;
+  }
+  if (now < new Date(data.fecha_inicio) || now > new Date(data.fecha_fin)) {
+    $msg.innerHTML = `<span style="font-size:0.78rem;color:var(--danger)">✕ Cupón fuera de vigencia.</span>`; return;
+  }
+  if (data.usos_actuales >= data.usos_maximos) {
+    $msg.innerHTML = `<span style="font-size:0.78rem;color:var(--danger)">✕ Cupón agotado.</span>`; return;
+  }
+
+  cupon = data;
+  sessionStorage.setItem('sf_cupon', JSON.stringify(cupon));
+  $msg.innerHTML = '';
+  $('cuponSection').style.display = 'none';
+  $('cuponApplied').style.display = 'block';
+  $('cuponApplied').innerHTML = `
+    <div class="cupon-badge">
+      <span>🏷 ${cupon.codigo} — ${cupon.tipo_descuento === 'PORCENTAJE' ? cupon.valor + '%' : fmt(cupon.valor)} de descuento</span>
+      <button onclick="quitarCupon()" title="Quitar">✕</button>
+    </div>`;
+  calcTotals();
+}
+
+function quitarCupon() {
+  cupon = null;
+  sessionStorage.removeItem('sf_cupon');
+  $('cuponSection').style.display  = 'block';
+  $('cuponApplied').style.display  = 'none';
+  $('cuponInput').value = '';
+  calcTotals();
+}
+
+// ── Init ───────────────────────────────────────────────────
+(async () => {
+  // Restaurar cupón si había uno guardado
+  try { cupon = JSON.parse(sessionStorage.getItem('sf_cupon')); } catch { cupon = null; }
+  if (cupon) {
+    $('cuponSection').style.display = 'none';
+    $('cuponApplied').style.display = 'block';
+    $('cuponApplied').innerHTML = `
+      <div class="cupon-badge">
+        <span>🏷 ${cupon.codigo} — ${cupon.tipo_descuento==='PORCENTAJE'?cupon.valor+'%':fmt(cupon.valor)} de descuento</span>
+        <button onclick="quitarCupon()">✕</button>
+      </div>`;
+  }
+  loading(true);
+  readCart();
+  await verifyStock();
+  loading(false);
+  renderCart();
+})();
+</script>
+</body>
+</html>

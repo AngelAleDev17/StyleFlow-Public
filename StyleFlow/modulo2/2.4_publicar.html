@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StyleFlow — Publicar Producto</title>
+  <link rel="stylesheet" href="../styles.css">
+  <style>
+    /* Stepper */
+    .stepper {
+      display: flex;
+      align-items: center;
+      margin-bottom: 3rem;
+      overflow-x: auto;
+      padding-bottom: 0.5rem;
+    }
+    .step {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.4rem;
+      position: relative;
+      flex: 1;
+      min-width: 100px;
+    }
+    .step-circle {
+      width: 36px; height: 36px;
+      border-radius: 50%;
+      border: 2px solid var(--border);
+      background: var(--bg-card);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      z-index: 1;
+      transition: all 0.3s;
+    }
+    .step.active   .step-circle { background: var(--text);    border-color: var(--text);    color: #fff; }
+    .step.done     .step-circle { background: var(--success); border-color: var(--success); color: #fff; }
+    .step-label {
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text-muted);
+      text-align: center;
+      white-space: nowrap;
+    }
+    .step.active .step-label { color: var(--text); }
+    .step.done   .step-label { color: var(--success); }
+    .step-line {
+      flex: 1;
+      height: 2px;
+      background: var(--border);
+      margin: 0;
+      margin-top: -18px; /* centrar con los círculos */
+    }
+    .step-line.done { background: var(--success); }
+
+    /* Paneles de pasos */
+    .step-panel { display: none; }
+    .step-panel.active { display: block; }
+
+    /* Card contenedora del formulario */
+    .form-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      padding: 2rem 2.5rem;
+      max-width: 720px;
+      margin: 0 auto;
+    }
+    .form-card-title {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.35rem;
+      font-weight: 600;
+      margin-bottom: 0.25rem;
+    }
+    .form-card-sub {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-bottom: 2rem;
+    }
+
+    /* SKU list */
+    .sku-list { margin-bottom: 1rem; }
+    .sku-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr 80px 120px auto;
+      gap: 0.6rem;
+      align-items: end;
+      margin-bottom: 0.75rem;
+      padding-bottom: 0.75rem;
+      border-bottom: 1px solid var(--border-soft);
+    }
+    @media(max-width:600px){ .sku-row{ grid-template-columns:1fr 1fr; } }
+    .sku-row .btn-icon {
+      margin-bottom: 0;
+      align-self: end;
+    }
+
+    /* Imagen upload zone */
+    .image-drop-zone {
+      border: 2px dashed var(--border);
+      border-radius: 2px;
+      padding: 2.5rem;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      position: relative;
+    }
+    .image-drop-zone:hover {
+      border-color: var(--text);
+      background: rgba(12,48,27,0.02);
+    }
+    .image-drop-zone input[type=file] {
+      position: absolute; inset: 0; opacity: 0; cursor: pointer;
+    }
+    .drop-icon { font-size: 2.5rem; margin-bottom: 0.5rem; opacity: 0.4; }
+    .drop-text { font-size: 0.85rem; color: var(--text-muted); }
+    .drop-text strong { color: var(--text); }
+
+    .image-preview-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+      gap: 0.75rem;
+      margin-top: 1rem;
+    }
+    .preview-item {
+      position: relative;
+      aspect-ratio: 1;
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .preview-item img { width:100%; height:100%; object-fit:cover; }
+    .preview-remove {
+      position: absolute;
+      top: 4px; right: 4px;
+      width: 22px; height: 22px;
+      background: rgba(0,0,0,0.6);
+      color: #fff;
+      border: none;
+      border-radius: 50%;
+      font-size: 0.7rem;
+      cursor: pointer;
+      display: flex; align-items:center; justify-content:center;
+    }
+    .preview-badge {
+      position: absolute;
+      bottom: 4px; left: 4px;
+      font-size: 0.6rem;
+      background: var(--terra);
+      color: #fff;
+      padding: 1px 5px;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+
+    /* URL images input list */
+    .url-input-row {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 0.5rem;
+    }
+    .url-input-row input { flex: 1; }
+    .url-input-row .preview-thumb {
+      width: 44px; height: 44px;
+      object-fit: cover;
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    /* Step nav */
+    .step-nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 2rem;
+      padding-top: 1.5rem;
+      border-top: 1px solid var(--border-soft);
+    }
+
+    /* Success screen */
+    .success-screen {
+      text-align: center;
+      padding: 4rem 2rem;
+    }
+    .success-icon {
+      font-size: 4rem;
+      margin-bottom: 1rem;
+    }
+    .success-screen h2 {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.8rem;
+      margin-bottom: 0.75rem;
+    }
+    .success-screen p {
+      color: var(--text-muted);
+      margin-bottom: 2rem;
+      font-size: 0.92rem;
+    }
+
+    /* ISA field groups */
+    .isa-group { display: none; }
+    .isa-group.show { display: block; }
+  </style>
+</head>
+<body>
+
+<nav class="navbar">
+  <a class="navbar-brand" href="2.1_catalogo.html">Style<span>Flow</span></a>
+  <ul class="navbar-links">
+    <li><a href="2.1_catalogo.html">Catálogo</a></li>
+    <li><a href="2.3_mis_productos.html">Mis productos</a></li>
+    <li><a href="2.4_publicar.html" class="active">Publicar</a></li>
+    <li><a href="2.6_categorias.html">Categorías</a></li>
+  </ul>
+</nav>
+
+<div class="loading-overlay" id="loading"><div class="spinner"></div></div>
+
+<div class="container page-wrapper">
+
+  <div class="page-header">
+    <div class="eyebrow">Módulo 2 · Interfaz 2.4</div>
+    <h1>Publicar Producto</h1>
+    <p>Completa los 4 pasos para agregar tu pieza al catálogo</p>
+  </div>
+
+  <!-- ── Stepper ─────────────────────────────────────────── -->
+  <div class="stepper">
+    <div class="step active" id="stepIndicator1">
+      <div class="step-circle">1</div>
+      <div class="step-label">General</div>
+    </div>
+    <div class="step-line" id="stepLine1"></div>
+    <div class="step" id="stepIndicator2">
+      <div class="step-circle">2</div>
+      <div class="step-label">Atributos</div>
+    </div>
+    <div class="step-line" id="stepLine2"></div>
+    <div class="step" id="stepIndicator3">
+      <div class="step-circle">3</div>
+      <div class="step-label">Variantes</div>
+    </div>
+    <div class="step-line" id="stepLine3"></div>
+    <div class="step" id="stepIndicator4">
+      <div class="step-circle">4</div>
+      <div class="step-label">Imágenes</div>
+    </div>
+  </div>
+
+  <!-- ── PASO 1: Datos generales ────────────────────────── -->
+  <div class="step-panel active" id="panel1">
+    <div class="form-card">
+      <div class="form-card-title">Información del producto</div>
+      <div class="form-card-sub">Datos base que aparecerán en el catálogo</div>
+
+      <div class="alert" id="alert1"></div>
+
+      <div class="form-group">
+        <label class="form-label">Nombre del producto *</label>
+        <input type="text" id="p1_nombre" class="form-control" placeholder="Ej: Jumpsuit Lino Bosque">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Descripción</label>
+        <textarea id="p1_desc" class="form-control" rows="3" placeholder="Describe materiales, fit, ocasión de uso…"></textarea>
+      </div>
+
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label">Precio base *</label>
+          <input type="number" id="p1_precio" class="form-control" placeholder="0.00" min="0" step="0.01">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Tipo de producto *</label>
+          <select id="p1_tipo" class="form-control" onchange="onTipoChange()">
+            <option value="">— Seleccionar —</option>
+            <option value="ROPA">Ropa</option>
+            <option value="CALZADO">Calzado</option>
+            <option value="ACCESORIO">Accesorio</option>
+            <option value="BELLEZA">Belleza</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Categoría</label>
+        <select id="p1_categoria" class="form-control">
+          <option value="">— Sin categoría —</option>
+        </select>
+      </div>
+
+      <div class="step-nav">
+        <span class="text-muted text-small">Paso 1 de 4</span>
+        <button class="btn btn-primary" onclick="goStep(2)">Continuar →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── PASO 2: Atributos ISA ──────────────────────────── -->
+  <div class="step-panel" id="panel2">
+    <div class="form-card">
+      <div class="form-card-title">Atributos específicos</div>
+      <div class="form-card-sub" id="isaSubtitle">Completa los campos según el tipo de producto</div>
+
+      <div class="alert" id="alert2"></div>
+
+      <!-- ROPA -->
+      <div class="isa-group" id="isa_ROPA">
+        <div class="grid-2">
+          <div class="form-group">
+            <label class="form-label">Tipo de tela</label>
+            <input type="text" id="ropa_tela" class="form-control" placeholder="Algodón, Lino, Seda…">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Género</label>
+            <select id="ropa_genero" class="form-control">
+              <option value="">— Seleccionar —</option>
+              <option>Femenino</option><option>Masculino</option><option>Unisex</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Temporada</label>
+            <select id="ropa_temporada" class="form-control">
+              <option value="">— Seleccionar —</option>
+              <option>Primavera/Verano</option><option>Otoño/Invierno</option><option>Todo el año</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Instrucción de lavado</label>
+            <input type="text" id="ropa_lavado" class="form-control" placeholder="Lavar a mano, 30°C…">
+          </div>
+        </div>
+      </div>
+
+      <!-- CALZADO -->
+      <div class="isa-group" id="isa_CALZADO">
+        <div class="grid-2">
+          <div class="form-group">
+            <label class="form-label">Tipo de suela</label>
+            <input type="text" id="calz_suela" class="form-control" placeholder="Goma, Cuero, EVA…">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Altura de tacón (cm)</label>
+            <input type="number" id="calz_tacon" class="form-control" placeholder="0" min="0" step="0.5">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Sistema de talla</label>
+            <select id="calz_sistema" class="form-control">
+              <option value="">— Seleccionar —</option>
+              <option>MX</option><option>US</option><option>EU</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Material exterior</label>
+            <input type="text" id="calz_material" class="form-control" placeholder="Piel, Tela, Sintético…">
+          </div>
+        </div>
+      </div>
+
+      <!-- ACCESORIO -->
+      <div class="isa-group" id="isa_ACCESORIO">
+        <div class="grid-2">
+          <div class="form-group">
+            <label class="form-label">Tipo de accesorio</label>
+            <select id="acc_tipo" class="form-control">
+              <option value="">— Seleccionar —</option>
+              <option>Bolsa</option><option>Cinturón</option><option>Joyería</option>
+              <option>Sombrero</option><option>Bufanda</option><option>Lentes</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Material</label>
+            <input type="text" id="acc_material" class="form-control" placeholder="Piel, Metal, Tela…">
+          </div>
+          <div class="form-group" style="grid-column:1/-1">
+            <label class="form-label">Dimensiones (cm)</label>
+            <input type="text" id="acc_dim" class="form-control" placeholder="Ej: 30×20×10">
+          </div>
+        </div>
+      </div>
+
+      <!-- BELLEZA -->
+      <div class="isa-group" id="isa_BELLEZA">
+        <div class="grid-2">
+          <div class="form-group">
+            <label class="form-label">Tipo</label>
+            <select id="bel_tipo" class="form-control">
+              <option value="">— Seleccionar —</option>
+              <option>Skincare</option><option>Maquillaje</option><option>Cabello</option>
+              <option>Fragancia</option><option>Corporal</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Volumen (ml)</label>
+            <input type="number" id="bel_vol" class="form-control" placeholder="150" min="0">
+          </div>
+          <div class="form-group" style="grid-column:1/-1">
+            <label class="form-label">Ingredientes</label>
+            <textarea id="bel_ing" class="form-control" rows="2" placeholder="Aqua, Glycerin…"></textarea>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Fecha de caducidad *</label>
+            <input type="date" id="bel_cad" class="form-control">
+          </div>
+          <div class="form-group" style="display:flex;align-items:center;gap:0.75rem;padding-top:1.5rem">
+            <input type="checkbox" id="bel_vegano" style="width:18px;height:18px;accent-color:var(--success)">
+            <label for="bel_vegano" class="form-label" style="margin:0">Apto vegano</label>
+          </div>
+        </div>
+      </div>
+
+      <div class="step-nav">
+        <button class="btn btn-outline" onclick="goStep(1)">← Atrás</button>
+        <button class="btn btn-primary" onclick="goStep(3)">Continuar →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── PASO 3: SKU Variantes ──────────────────────────── -->
+  <div class="step-panel" id="panel3">
+    <div class="form-card">
+      <div class="form-card-title">Variantes del producto</div>
+      <div class="form-card-sub">Agrega combinaciones de talla, color, precio y stock</div>
+
+      <div class="alert" id="alert3"></div>
+
+      <div class="sku-list" id="skuList">
+        <!-- Se agrega dinámicamente -->
+      </div>
+
+      <button class="btn btn-outline btn-sm" onclick="addSkuRow()">+ Agregar variante</button>
+
+      <div class="step-nav">
+        <button class="btn btn-outline" onclick="goStep(2)">← Atrás</button>
+        <button class="btn btn-primary" onclick="goStep(4)">Continuar →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── PASO 4: Imágenes ───────────────────────────────── -->
+  <div class="step-panel" id="panel4">
+    <div class="form-card">
+      <div class="form-card-title">Galería de imágenes</div>
+      <div class="form-card-sub">Agrega URLs de imágenes para el producto (mínimo 1)</div>
+
+      <div class="alert" id="alert4"></div>
+
+      <div id="urlInputs">
+        <!-- Se agrega dinámicamente -->
+      </div>
+
+      <button class="btn btn-outline btn-sm" onclick="addUrlRow()" style="margin-bottom:1.5rem">
+        + Agregar imagen
+      </button>
+
+      <div class="divider"></div>
+
+      <p class="text-small text-muted mb-2">
+        💡 Puedes usar URLs de Supabase Storage o cualquier URL pública (JPG, PNG, WebP).
+        La primera imagen será la portada del producto en el catálogo.
+      </p>
+
+      <div class="step-nav">
+        <button class="btn btn-outline" onclick="goStep(3)">← Atrás</button>
+        <button class="btn btn-terra btn-lg" id="btnPublicar" onclick="publicar()">
+          Publicar producto
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── PANTALLA DE ÉXITO ──────────────────────────────── -->
+  <div class="step-panel" id="panelSuccess">
+    <div class="success-screen">
+      <div class="success-icon">🌿</div>
+      <h2>¡Producto publicado!</h2>
+      <p>Tu pieza ya está visible en el catálogo de StyleFlow.</p>
+      <div style="display:flex;gap:1rem;justify-content:center;flex-wrap:wrap">
+        <a id="btnVerProducto" href="#" class="btn btn-primary btn-lg">Ver mi producto</a>
+        <a href="2.3_mis_productos.html" class="btn btn-outline btn-lg">Ir a mis productos</a>
+        <a href="2.4_publicar.html" class="btn btn-ghost btn-lg" onclick="resetForm()">+ Publicar otro</a>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../config.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const loading = s => $('loading').classList.toggle('show', s);
+
+let currentStep   = 1;
+let ID_PRODUCTO   = null;
+let ID_VENDEDOR   = null;
+let skuCounter    = 0;
+let urlCounter    = 0;
+
+// ── Obtener vendedor ────────────────────────────────────────
+async function getVendedor() {
+  const { data: { user } } = await sb.auth.getUser();
+  if (!user) {
+    window.location.href = '../modulo1/1.2_login.html';
+    return null;
+  }
+  const { data } = await sb.from('usuario').select('id_usuario').eq('auth_id', user.id).single();
+  return data?.id_usuario;
+}
+
+// ── Cargar categorías ───────────────────────────────────────
+async function loadCategorias() {
+  const { data } = await sb.from('categoria').select('id_categoria,nombre').eq('activa',true).order('nombre');
+  const sel = $('p1_categoria');
+  (data || []).forEach(c => {
+    const opt = document.createElement('option');
+    opt.value = c.id_categoria;
+    opt.textContent = c.nombre;
+    sel.appendChild(opt);
+  });
+}
+
+// ── Stepper ─────────────────────────────────────────────────
+function updateStepper(step) {
+  for (let i = 1; i <= 4; i++) {
+    const ind  = $(`stepIndicator${i}`);
+    const line = $(`stepLine${i}`);
+    ind.className = 'step' + (i === step ? ' active' : i < step ? ' done' : '');
+    if (i < step) ind.querySelector('.step-circle').textContent = '✓';
+    else ind.querySelector('.step-circle').textContent = i;
+    if (line) line.className = 'step-line' + (i < step ? ' done' : '');
+  }
+}
+
+function showPanel(n) {
+  document.querySelectorAll('.step-panel').forEach(p => p.classList.remove('active'));
+  $(`panel${n}`).classList.add('active');
+  currentStep = n;
+  updateStepper(n);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function showAlert(panel, msg, type = 'danger') {
+  const el = $(`alert${panel}`);
+  el.className = `alert alert-${type} show`;
+  el.textContent = msg;
+}
+function clearAlert(panel) {
+  const el = $(`alert${panel}`);
+  el.className = 'alert';
+  el.textContent = '';
+}
+
+// ── Tipo de producto → mostrar grupo ISA ───────────────────
+function onTipoChange() {
+  document.querySelectorAll('.isa-group').forEach(g => g.classList.remove('show'));
+  const tipo = $('p1_tipo').value;
+  if (tipo) $(`isa_${tipo}`)?.classList.add('show');
+  const subtitles = {
+    ROPA: 'Características de la prenda',
+    CALZADO: 'Características del calzado',
+    ACCESORIO: 'Detalles del accesorio',
+    BELLEZA: 'Información del producto de belleza'
+  };
+  $('isaSubtitle').textContent = subtitles[tipo] || 'Completa los campos según el tipo de producto';
+}
+
+// ── Validar Paso 1 ──────────────────────────────────────────
+function validateStep1() {
+  clearAlert(1);
+  if (!$('p1_nombre').value.trim()) { showAlert(1,'El nombre es obligatorio.'); return false; }
+  if (!$('p1_precio').value || Number($('p1_precio').value) < 0) { showAlert(1,'Ingresa un precio válido.'); return false; }
+  if (!$('p1_tipo').value) { showAlert(1,'Selecciona un tipo de producto.'); return false; }
+  return true;
+}
+
+// ── Validar Paso 3 (SKUs) ───────────────────────────────────
+function validateStep3() {
+  clearAlert(3);
+  const rows = document.querySelectorAll('.sku-row');
+  if (rows.length === 0) { showAlert(3,'Agrega al menos una variante.'); return false; }
+  for (const row of rows) {
+    const precio = row.querySelector('[data-field=precio]')?.value;
+    const stock  = row.querySelector('[data-field=stock]')?.value;
+    if (!precio || !stock) { showAlert(3,'Completa precio y stock en todas las variantes.'); return false; }
+  }
+  return true;
+}
+
+// ── Validar Paso 4 (URLs) ───────────────────────────────────
+function validateStep4() {
+  clearAlert(4);
+  const inputs = document.querySelectorAll('.url-field');
+  const filled = [...inputs].filter(i => i.value.trim());
+  if (filled.length === 0) { showAlert(4,'Agrega al menos una imagen.'); return false; }
+  return true;
+}
+
+// ── Navegación entre pasos ──────────────────────────────────
+function goStep(n) {
+  if (n === 2 && !validateStep1()) return;
+  if (n === 4 && !validateStep3()) return;
+  showPanel(n);
+}
+
+// ── SKU rows ────────────────────────────────────────────────
+function addSkuRow(talla='', color='', stock='10', precio='') {
+  skuCounter++;
+  const id = skuCounter;
+  const div = document.createElement('div');
+  div.className = 'sku-row';
+  div.id = `sku_${id}`;
+  div.innerHTML = `
+    <div class="form-group" style="margin:0">
+      <label class="form-label">Talla</label>
+      <input type="text" class="form-control" data-field="talla" value="${talla}" placeholder="S, M, 38…">
+    </div>
+    <div class="form-group" style="margin:0">
+      <label class="form-label">Color</label>
+      <input type="text" class="form-control" data-field="color" value="${color}" placeholder="Negro, Rojo…">
+    </div>
+    <div class="form-group" style="margin:0">
+      <label class="form-label">Stock</label>
+      <input type="number" class="form-control" data-field="stock" value="${stock}" min="0">
+    </div>
+    <div class="form-group" style="margin:0">
+      <label class="form-label">Precio</label>
+      <input type="number" class="form-control" data-field="precio" value="${precio}" min="0" step="0.01" placeholder="0.00">
+    </div>
+    <button class="btn-icon danger" onclick="removeSkuRow(${id})" title="Eliminar">✕</button>`;
+  $('skuList').appendChild(div);
+}
+
+function removeSkuRow(id) {
+  $(`sku_${id}`)?.remove();
+}
+
+// ── URL rows ────────────────────────────────────────────────
+function addUrlRow(val='') {
+  urlCounter++;
+  const id = urlCounter;
+  const div = document.createElement('div');
+  div.className = 'url-input-row';
+  div.id = `url_${id}`;
+  div.innerHTML = `
+    <input type="url" class="form-control url-field" value="${val}"
+           placeholder="https://picsum.photos/seed/${id * 17}/640/640"
+           oninput="previewUrlThumb(${id})">
+    <img class="preview-thumb" id="thumb_${id}" src="${val || ''}" alt="" style="${val?'':'display:none'}" onerror="this.style.display='none'">
+    <button class="btn-icon danger" onclick="removeUrlRow(${id})" title="Eliminar">✕</button>`;
+  $('urlInputs').appendChild(div);
+}
+
+function removeUrlRow(id) { $(`url_${id}`)?.remove(); }
+
+function previewUrlThumb(id) {
+  const input = document.querySelector(`#url_${id} .url-field`);
+  const img   = $(`thumb_${id}`);
+  if (!input || !img) return;
+  const url = input.value.trim();
+  if (url) {
+    img.src = url;
+    img.style.display = 'block';
+    img.onerror = () => img.style.display = 'none';
+  } else {
+    img.style.display = 'none';
+  }
+}
+
+// ── PUBLICAR ────────────────────────────────────────────────
+async function publicar() {
+  if (!validateStep4()) return;
+  loading(true);
+  clearAlert(4);
+
+  try {
+    // ── 1) Insertar en PRODUCTO ────────────────────────────
+    const { data: prod, error: errProd } = await sb
+      .from('producto')
+      .insert({
+        id_vendedor:   ID_VENDEDOR,
+        id_categoria:  $('p1_categoria').value || null,
+        nombre:        $('p1_nombre').value.trim(),
+        descripcion:   $('p1_desc').value.trim() || null,
+        precio_base:   Number($('p1_precio').value),
+        tipo_producto: $('p1_tipo').value,
+        activo:        true
+      })
+      .select('id_producto')
+      .single();
+
+    if (errProd) throw new Error(errProd.message);
+    ID_PRODUCTO = prod.id_producto;
+
+    // ── 2) Insertar tabla ISA ──────────────────────────────
+    const tipo = $('p1_tipo').value;
+
+    if (tipo === 'ROPA') {
+      await sb.from('ropa').insert({
+        id_producto:        ID_PRODUCTO,
+        tipo_tela:          $('ropa_tela').value || null,
+        genero:             $('ropa_genero').value || null,
+        temporada:          $('ropa_temporada').value || null,
+        instruccion_lavado: $('ropa_lavado').value || null
+      });
+    } else if (tipo === 'CALZADO') {
+      await sb.from('calzado').insert({
+        id_producto:       ID_PRODUCTO,
+        tipo_suela:        $('calz_suela').value || null,
+        altura_tacon_cm:   Number($('calz_tacon').value) || null,
+        sistema_talla:     $('calz_sistema').value || null,
+        material_exterior: $('calz_material').value || null
+      });
+    } else if (tipo === 'ACCESORIO') {
+      await sb.from('accesorio').insert({
+        id_producto:    ID_PRODUCTO,
+        tipo_accesorio: $('acc_tipo').value || null,
+        material:       $('acc_material').value || null,
+        dimensiones_cm: $('acc_dim').value || null
+      });
+    } else if (tipo === 'BELLEZA') {
+      const caducidad = $('bel_cad').value;
+      if (!caducidad) throw new Error('La fecha de caducidad es obligatoria para productos de belleza.');
+      await sb.from('belleza').insert({
+        id_producto:     ID_PRODUCTO,
+        tipo_belleza:    $('bel_tipo').value || null,
+        volumen_ml:      Number($('bel_vol').value) || null,
+        ingredientes:    $('bel_ing').value || null,
+        fecha_caducidad: caducidad,
+        apto_vegano:     $('bel_vegano').checked
+      });
+    }
+
+    // ── 3) Insertar SKUs ───────────────────────────────────
+    const skuRows = document.querySelectorAll('.sku-row');
+    const skus = [...skuRows].map(row => ({
+      id_producto:      ID_PRODUCTO,
+      talla:            row.querySelector('[data-field=talla]')?.value.trim() || null,
+      color:            row.querySelector('[data-field=color]')?.value.trim() || null,
+      stock_disponible: parseInt(row.querySelector('[data-field=stock]')?.value) || 0,
+      precio_variante:  parseFloat(row.querySelector('[data-field=precio]')?.value) || 0
+    }));
+
+    if (skus.length > 0) {
+      const { error: errSku } = await sb.from('sku_variante').insert(skus);
+      if (errSku) throw new Error('SKUs: ' + errSku.message);
+    }
+
+    // ── 4) Insertar imágenes ───────────────────────────────
+    const urlInputs = document.querySelectorAll('.url-field');
+    const images = [...urlInputs]
+      .map((inp, i) => ({ url: inp.value.trim(), orden: i + 1 }))
+      .filter(img => img.url);
+
+    if (images.length > 0) {
+      const { error: errImg } = await sb.from('imagen_producto').insert(
+        images.map(img => ({
+          id_producto: ID_PRODUCTO,
+          url:         img.url,
+          orden:       img.orden,
+          alt_texto:   $('p1_nombre').value.trim() + ' imagen ' + img.orden
+        }))
+      );
+      if (errImg) throw new Error('Imágenes: ' + errImg.message);
+    }
+
+    // ── Éxito ──────────────────────────────────────────────
+    loading(false);
+    $('btnVerProducto').href = `2.2_detalle.html?id=${ID_PRODUCTO}`;
+    document.querySelectorAll('.step-panel').forEach(p => p.classList.remove('active'));
+    $('panelSuccess').classList.add('active');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+
+  } catch (err) {
+    loading(false);
+    showAlert(4, '❌ ' + err.message, 'danger');
+    console.error(err);
+  }
+}
+
+// ── Reset ────────────────────────────────────────────────────
+function resetForm() {
+  location.reload();
+}
+
+// ── Init ─────────────────────────────────────────────────────
+(async () => {
+  ID_VENDEDOR = await getVendedor();
+  await loadCategorias();
+  // SKU inicial
+  addSkuRow('M', 'Negro', '20', '');
+  // URL inicial
+  addUrlRow('');
+})();
+</script>
+</body>
+</html>

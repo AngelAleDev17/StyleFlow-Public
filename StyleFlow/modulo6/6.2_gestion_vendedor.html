@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StyleFlow — Gestión de Devoluciones (Vendedor)</title>
+  <link rel="stylesheet" href="../styles.css">
+  <style>
+    .kpi-row { display:grid; grid-template-columns:repeat(4,1fr); gap:1rem; margin-bottom:2rem; }
+    @media(max-width:700px){ .kpi-row{ grid-template-columns:1fr 1fr; } }
+    .kpi-card { background:var(--bg-card); border:1px solid var(--border); padding:1rem 1.25rem; }
+    .kpi-label { font-size:0.68rem; font-weight:600; text-transform:uppercase; letter-spacing:0.12em; color:var(--text-muted); margin-bottom:0.3rem; }
+    .kpi-value { font-family:'Playfair Display',serif; font-size:1.4rem; font-weight:600; }
+
+    .toolbar { display:flex; gap:0.75rem; flex-wrap:wrap; align-items:center; margin-bottom:1.25rem; }
+    .sw { position:relative; flex:1; min-width:180px; }
+    .sw input { width:100%; background:var(--bg-card); border:1.5px solid var(--border); border-radius:2px; padding:0.55rem 0.9rem 0.55rem 2.1rem; font-size:0.88rem; color:var(--text); }
+    .sw input:focus { border-color:var(--text); outline:none; }
+    .si { position:absolute; left:0.65rem; top:50%; transform:translateY(-50%); color:var(--text-muted); font-size:0.85rem; }
+
+    .es-SOLICITADO  { background:rgba(196,110,67,0.12); color:var(--terra-dark); }
+    .es-EN_REVISION { background:rgba(41,130,189,0.12); color:#1a6a9a; }
+    .es-APROBADO    { background:rgba(45,106,79,0.12);  color:var(--success); }
+    .es-RECHAZADO   { background:rgba(155,34,38,0.1);   color:var(--danger); }
+
+    .estado-sel { padding:3px 22px 3px 7px; font-size:0.78rem; font-weight:500; border:1.5px solid var(--border); border-radius:2px; background:var(--bg-soft); color:var(--text); cursor:pointer; appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%235d5854' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 0.35rem center; }
+    .estado-sel:focus { outline:none; border-color:var(--text); }
+
+    .motivo-pill { font-size:0.72rem; font-weight:600; text-transform:uppercase; letter-spacing:0.06em; padding:2px 8px; border-radius:2px; background:var(--bg-soft); color:var(--text-muted); }
+
+    .modal-bg { position:fixed; inset:0; background:rgba(12,48,27,0.35); z-index:300; display:flex; align-items:center; justify-content:center; opacity:0; pointer-events:none; transition:opacity 0.25s; }
+    .modal-bg.show { opacity:1; pointer-events:all; }
+    .modal { background:var(--bg-card); border:1px solid var(--border); padding:2rem; width:100%; max-width:460px; transform:translateY(16px); transition:transform 0.25s; max-height:90vh; overflow-y:auto; }
+    .modal-bg.show .modal { transform:translateY(0); }
+    .modal-title { font-family:'Playfair Display',serif; font-size:1.2rem; font-weight:600; margin-bottom:1.25rem; display:flex; justify-content:space-between; align-items:center; }
+    .btn-close-modal { background:none; border:none; cursor:pointer; color:var(--text-muted); font-size:1.2rem; }
+    .modal-row { display:flex; justify-content:space-between; font-size:0.85rem; padding:0.5rem 0; border-bottom:1px solid var(--border-soft); }
+    .modal-row:last-of-type { border-bottom:none; }
+    .modal-row .k { color:var(--text-muted); }
+    .modal-row .v { font-weight:600; }
+
+    .toast { position:fixed; bottom:2rem; right:2rem; background:var(--success); color:#fff; padding:0.75rem 1.25rem; border-radius:2px; font-size:0.85rem; font-weight:500; opacity:0; transform:translateY(10px); transition:all 0.3s; z-index:400; }
+    .toast.show { opacity:1; transform:translateY(0); }
+  </style>
+</head>
+<body>
+<nav class="navbar">
+  <a class="navbar-brand" href="../modulo2/2.1_catalogo.html">Style<span>Flow</span></a>
+  <ul class="navbar-links">
+    <li><a href="../modulo3/3.7_ordenes_vendedor.html">Mis órdenes</a></li>
+    <li><a href="6.2_gestion_vendedor.html" class="active">Devoluciones</a></li>
+  </ul>
+</nav>
+<div class="loading-overlay" id="loading"><div class="spinner"></div></div>
+<div class="toast" id="toast"></div>
+
+<!-- Modal detalle -->
+<div class="modal-bg" id="modalBg" onclick="closeModal(event)">
+  <div class="modal">
+    <div class="modal-title">Detalle de devolución <button class="btn-close-modal" onclick="cerrarModal()">✕</button></div>
+    <div id="modalContent"></div>
+    <hr class="divider">
+    <div class="form-group">
+      <label class="form-label">Monto de reembolso (MXN)</label>
+      <input type="number" id="modalReembolso" class="form-control" min="0" step="0.01" placeholder="0.00">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Cambiar estado</label>
+      <div style="display:flex;gap:0.75rem;margin-top:0.5rem">
+        <select class="form-control" id="modalEstado">
+          <option value="">— Seleccionar —</option>
+          <option value="EN_REVISION">En revisión</option>
+          <option value="APROBADO">Aprobado</option>
+          <option value="RECHAZADO">Rechazado</option>
+        </select>
+        <button class="btn btn-terra btn-sm" onclick="aplicarModal()">Aplicar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="container page-wrapper">
+  <div class="page-header">
+    <div class="eyebrow">Módulo 6 · Interfaz 6.2</div>
+    <h1>Gestión de Devoluciones</h1>
+    <p>Revisa, aprueba o rechaza solicitudes de tus compradores</p>
+  </div>
+
+  <div class="kpi-row">
+    <div class="kpi-card"><div class="kpi-label">Total</div><div class="kpi-value" id="kv_total">—</div></div>
+    <div class="kpi-card"><div class="kpi-label">Pendientes</div><div class="kpi-value" id="kv_sol" style="color:var(--terra)">—</div></div>
+    <div class="kpi-card"><div class="kpi-label">Aprobadas</div><div class="kpi-value" id="kv_apr" style="color:var(--success)">—</div></div>
+    <div class="kpi-card"><div class="kpi-label">Reembolsado</div><div class="kpi-value" id="kv_rem" style="font-size:1.1rem">—</div></div>
+  </div>
+
+  <div class="toolbar">
+    <div class="sw"><span class="si">🔍</span><input type="text" id="searchInput" placeholder="Buscar por ID de orden…"></div>
+    <select class="form-control" id="estadoFilter" style="width:auto">
+      <option value="">Todos los estados</option>
+      <option value="SOLICITADO">Solicitado</option>
+      <option value="EN_REVISION">En revisión</option>
+      <option value="APROBADO">Aprobado</option>
+      <option value="RECHAZADO">Rechazado</option>
+    </select>
+    <select class="form-control" id="motivoFilter" style="width:auto">
+      <option value="">Todos los motivos</option>
+      <option value="DEFECTUOSO">Defectuoso</option>
+      <option value="NO_CORRESPONDE">No corresponde</option>
+      <option value="DAÑADO">Dañado</option>
+      <option value="ARREPENTIMIENTO">Arrepentimiento</option>
+      <option value="OTRO">Otro</option>
+    </select>
+  </div>
+
+  <div class="table-wrap">
+    <table id="devTable">
+      <thead><tr><th>Orden</th><th>Producto</th><th>Motivo</th><th>Cant.</th><th>Reembolso</th><th>Estado</th><th>Fecha</th><th>Cambiar</th><th></th></tr></thead>
+      <tbody id="tableBody"><tr><td colspan="9" style="text-align:center;padding:3rem;color:var(--text-muted)">Cargando…</td></tr></tbody>
+    </table>
+  </div>
+  <div class="empty-state" id="emptyState" style="display:none">
+    <div class="empty-icon">↩</div><h3>Sin devoluciones</h3><p>No hay solicitudes que coincidan.</p>
+  </div>
+  <div class="pagination" id="pagination"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../config.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const loading = s => $('loading').classList.toggle('show', s);
+const fmt = n => '$' + Number(n).toLocaleString('es-MX',{minimumFractionDigits:2});
+
+let all=[], PAGE_SIZE=15, page=1, estadoF='', motivoF='', searchF='';
+let modalDevId=null;
+
+function showToast(msg,ok=true){ const t=$('toast'); t.textContent=msg; t.style.background=ok?'var(--success)':'var(--danger)'; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2500); }
+
+async function getVendedor(){
+  const { data:{user} } = await sb.auth.getUser();
+  if(user){ const { data } = await sb.from('usuario').select('id_usuario').eq('auth_id',user.id).single(); return data?.id_usuario; }
+  const { data } = await sb.from('vendedor').select('id_usuario').limit(1).single();
+  return data?.id_usuario;
+}
+
+async function loadDevoluciones(idVendedor){
+  loading(true);
+  // Obtener SKUs del vendedor
+  const { data:skus } = await sb.from('sku_variante').select('id_sku,producto!inner(id_vendedor)').eq('producto.id_vendedor',idVendedor);
+  const skuIds=(skus||[]).map(s=>s.id_sku);
+  if(!skuIds.length){ loading(false); all=[]; renderTable(); return; }
+
+  const { data } = await sb.from('devolucion')
+    .select('id_devolucion,id_orden,id_sku,motivo,descripcion,estado,cantidad,reembolso_monto,fecha_solicitud,fecha_resolucion,sku_variante(talla,color,producto(nombre))')
+    .in('id_sku',skuIds).order('fecha_solicitud',{ascending:false});
+  loading(false);
+  all=data||[];
+  updateKPIs(); renderTable();
+}
+
+function updateKPIs(){
+  const apr=all.filter(d=>d.estado==='APROBADO');
+  $('kv_total').textContent=all.length;
+  $('kv_sol').textContent=all.filter(d=>d.estado==='SOLICITADO').length;
+  $('kv_apr').textContent=apr.length;
+  $('kv_rem').textContent=fmt(apr.reduce((s,d)=>s+Number(d.reembolso_monto||0),0));
+}
+
+function filtered(){ return all.filter(d=>{ if(estadoF&&d.estado!==estadoF)return false; if(motivoF&&d.motivo!==motivoF)return false; if(searchF&&!(d.id_orden||'').toLowerCase().includes(searchF))return false; return true; }); }
+
+function renderTable(){
+  const data=filtered(); const tbody=$('tableBody');
+  if(!data.length){ $('devTable').style.display='none'; $('emptyState').style.display='block'; $('pagination').innerHTML=''; return; }
+  $('devTable').style.display='table'; $('emptyState').style.display='none';
+  const start=(page-1)*PAGE_SIZE; const paged=data.slice(start,start+PAGE_SIZE);
+  tbody.innerHTML=paged.map(d=>{
+    const nom=d.sku_variante?.producto?.nombre||'—';
+    const vars=[d.sku_variante?.talla&&`T:${d.sku_variante.talla}`,d.sku_variante?.color&&`C:${d.sku_variante.color}`].filter(Boolean).join(' ');
+    const fecha=new Date(d.fecha_solicitud).toLocaleDateString('es-MX',{day:'2-digit',month:'short'});
+    const next=['SOLICITADO','EN_REVISION','APROBADO','RECHAZADO'].filter(e=>e!==d.estado);
+    return `<tr>
+      <td style="font-family:monospace;font-size:0.75rem"># ${(d.id_orden||'').substring(0,8).toUpperCase()}</td>
+      <td><div style="font-weight:500;font-size:0.85rem">${nom}</div><div style="font-size:0.72rem;color:var(--text-muted)">${vars}</div></td>
+      <td><span class="motivo-pill">${d.motivo}</span></td>
+      <td style="text-align:center">${d.cantidad}</td>
+      <td style="font-weight:600">${d.reembolso_monto?fmt(d.reembolso_monto):'—'}</td>
+      <td><span class="badge es-${d.estado}">${d.estado.replace('_',' ')}</span></td>
+      <td style="font-size:0.78rem;white-space:nowrap">${fecha}</td>
+      <td>
+        <select class="estado-sel" onchange="cambiarEstado('${d.id_devolucion}',this.value,this)">
+          <option value="">Cambiar…</option>
+          ${next.map(e=>`<option value="${e}">${e.replace('_',' ')}</option>`).join('')}
+        </select>
+      </td>
+      <td><button class="btn-icon" onclick="abrirModal('${d.id_devolucion}')" title="Detalle">👁</button></td>
+    </tr>`;
+  }).join('');
+  renderPagination(data.length);
+}
+
+async function cambiarEstado(id,nuevoEstado,sel){
+  if(!nuevoEstado)return;
+  const payload={estado:nuevoEstado};
+  if(['APROBADO','RECHAZADO'].includes(nuevoEstado)) payload.fecha_resolucion=new Date().toISOString();
+  const { error }=await sb.from('devolucion').update(payload).eq('id_devolucion',id);
+  if(error){ showToast('Error: '+error.message,false); sel.value=''; return; }
+  const d=all.find(x=>x.id_devolucion===id); if(d){ d.estado=nuevoEstado; if(payload.fecha_resolucion) d.fecha_resolucion=payload.fecha_resolucion; }
+  updateKPIs(); renderTable(); showToast('✓ Estado actualizado');
+}
+
+function abrirModal(id){
+  const d=all.find(x=>x.id_devolucion===id); if(!d)return;
+  modalDevId=id;
+  $('modalContent').innerHTML=[
+    ['ID',d.id_devolucion.substring(0,8).toUpperCase()],
+    ['Orden',(d.id_orden||'').substring(0,8).toUpperCase()],
+    ['Motivo',d.motivo],
+    ['Cantidad',d.cantidad],
+    ['Descripción',d.descripcion||'—'],
+    ['Estado',d.estado],
+    ['Solicitud',new Date(d.fecha_solicitud).toLocaleDateString('es-MX')],
+    ['Resolución',d.fecha_resolucion?new Date(d.fecha_resolucion).toLocaleDateString('es-MX'):'Pendiente']
+  ].map(([k,v])=>`<div class="modal-row"><span class="k">${k}</span><span class="v">${v}</span></div>`).join('');
+  $('modalReembolso').value=d.reembolso_monto||'';
+  $('modalEstado').value='';
+  $('modalBg').classList.add('show');
+}
+
+async function aplicarModal(){
+  const estado=$('modalEstado').value; const reembolso=parseFloat($('modalReembolso').value)||null;
+  if(!estado&&!reembolso)return;
+  const payload={};
+  if(estado){ payload.estado=estado; if(['APROBADO','RECHAZADO'].includes(estado)) payload.fecha_resolucion=new Date().toISOString(); }
+  if(reembolso) payload.reembolso_monto=reembolso;
+  const { error }=await sb.from('devolucion').update(payload).eq('id_devolucion',modalDevId);
+  if(error){ showToast('Error: '+error.message,false); return; }
+  const d=all.find(x=>x.id_devolucion===modalDevId);
+  if(d){ if(estado)d.estado=estado; if(reembolso)d.reembolso_monto=reembolso; }
+  updateKPIs(); renderTable(); cerrarModal(); showToast('✓ Devolución actualizada');
+}
+
+function cerrarModal(){ $('modalBg').classList.remove('show'); }
+function closeModal(e){ if(e.target===$('modalBg'))cerrarModal(); }
+
+function renderPagination(total){ const pages=Math.ceil(total/PAGE_SIZE); const pg=$('pagination'); if(pages<=1){pg.innerHTML='';return;} let html=`<button class="page-btn" onclick="goPage(${page-1})" ${page===1?'disabled':''}>‹</button>`; for(let i=1;i<=pages;i++)html+=`<button class="page-btn ${i===page?'active':''}" onclick="goPage(${i})">${i}</button>`; html+=`<button class="page-btn" onclick="goPage(${page+1})" ${page===pages?'disabled':''}>›</button>`; pg.innerHTML=html; }
+function goPage(n){ page=n; renderTable(); window.scrollTo({top:0,behavior:'smooth'}); }
+
+$('estadoFilter').addEventListener('change',e=>{ estadoF=e.target.value; page=1; renderTable(); });
+$('motivoFilter').addEventListener('change',e=>{ motivoF=e.target.value; page=1; renderTable(); });
+let st; $('searchInput').addEventListener('input',e=>{ clearTimeout(st); st=setTimeout(()=>{ searchF=e.target.value.trim().toLowerCase(); page=1; renderTable(); },350); });
+
+(async()=>{ const v=await getVendedor(); await loadDevoluciones(v); })();
+</script>
+</body>
+</html>

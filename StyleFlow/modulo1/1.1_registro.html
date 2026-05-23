@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StyleFlow — Registro</title>
+  <link rel="stylesheet" href="../styles.css">
+  <style>
+    .auth-wrapper { min-height:100vh; display:grid; grid-template-columns:1fr 480px; }
+    @media(max-width:860px){ .auth-wrapper{ grid-template-columns:1fr; } }
+    .auth-hero {
+      background:var(--text); padding:3rem;
+      display:flex; flex-direction:column; justify-content:space-between;
+      position:relative; overflow:hidden;
+    }
+    @media(max-width:860px){ .auth-hero{ display:none; } }
+    .auth-hero::before { content:''; position:absolute; width:500px; height:500px; border-radius:50%; border:80px solid rgba(196,110,67,0.12); top:-100px; right:-100px; }
+    .auth-hero::after  { content:''; position:absolute; width:300px; height:300px; border-radius:50%; border:50px solid rgba(206,191,166,0.1); bottom:80px; left:-80px; }
+    .hero-brand { font-family:'Playfair Display',serif; font-size:1.8rem; font-weight:700; color:#fff; letter-spacing:0.04em; position:relative; z-index:1; }
+    .hero-brand span { color:var(--terra); }
+    .hero-headline { font-family:'Playfair Display',serif; font-size:2.2rem; font-weight:600; color:#fff; line-height:1.2; position:relative; z-index:1; }
+    .hero-headline em { color:var(--terra); font-style:italic; }
+    .hero-tagline { font-size:0.88rem; color:rgba(255,255,255,0.55); position:relative; z-index:1; margin-top:0.75rem; }
+
+    .auth-form-panel { background:var(--bg); display:flex; flex-direction:column; justify-content:center; padding:3rem 2.5rem; overflow-y:auto; }
+    .auth-form-title { font-family:'Playfair Display',serif; font-size:1.6rem; font-weight:600; margin-bottom:0.35rem; }
+    .auth-form-sub { font-size:0.85rem; color:var(--text-muted); margin-bottom:2rem; }
+    .auth-form-sub a { color:var(--terra); }
+
+    /* Solo 2 roles */
+    .rol-selector { display:grid; grid-template-columns:1fr 1fr; gap:0.75rem; margin-bottom:1.5rem; }
+    .rol-card { border:2px solid var(--border); padding:1rem 0.5rem; text-align:center; cursor:pointer; transition:all 0.2s; background:var(--bg-card); }
+    .rol-card:hover { border-color:var(--text-muted); }
+    .rol-card.selected { border-color:var(--text); background:rgba(12,48,27,0.04); }
+    .rol-icon  { font-size:1.8rem; margin-bottom:0.35rem; }
+    .rol-label { font-size:0.78rem; font-weight:600; text-transform:uppercase; letter-spacing:0.1em; }
+    .rol-desc  { font-size:0.7rem; color:var(--text-muted); margin-top:3px; }
+
+    .extra-fields { display:none; }
+    .extra-fields.show { display:block; }
+    .form-divider { display:flex; align-items:center; gap:0.75rem; margin:1rem 0; color:var(--text-muted); font-size:0.78rem; }
+    .form-divider::before, .form-divider::after { content:''; flex:1; height:1px; background:var(--border); }
+
+    .pwd-strength { margin-top:0.4rem; }
+    .pwd-bar  { height:3px; border-radius:2px; background:var(--border); overflow:hidden; }
+    .pwd-fill { height:100%; border-radius:2px; transition:width 0.3s, background 0.3s; width:0; }
+    .pwd-label { font-size:0.72rem; color:var(--text-muted); margin-top:3px; }
+    .pwd-wrap { position:relative; }
+    .pwd-wrap input { padding-right:2.5rem; }
+    .pwd-eye { position:absolute; right:0.75rem; top:50%; transform:translateY(-50%); cursor:pointer; color:var(--text-muted); font-size:1rem; background:none; border:none; }
+
+    .btn-submit { width:100%; justify-content:center; padding:0.85rem; font-size:0.92rem; }
+
+    .success-overlay { position:fixed; inset:0; background:var(--bg); display:flex; flex-direction:column; align-items:center; justify-content:center; z-index:500; opacity:0; pointer-events:none; transition:opacity 0.4s; }
+    .success-overlay.show { opacity:1; pointer-events:all; }
+    .success-overlay h2 { font-family:'Playfair Display',serif; font-size:1.8rem; margin-bottom:0.5rem; }
+  </style>
+</head>
+<body>
+
+<div class="success-overlay" id="successOverlay">
+  <div style="font-size:4rem;margin-bottom:1rem">🌿</div>
+  <h2>¡Cuenta creada!</h2>
+  <p id="successMsg" style="color:var(--text-muted);font-size:0.9rem;margin-bottom:1.5rem;text-align:center;max-width:320px"></p>
+  <div style="display:flex;gap:0.75rem;flex-wrap:wrap;justify-content:center">
+    <a href="1.2_login.html" class="btn btn-primary btn-lg">Iniciar sesión</a>
+    <a href="../modulo2/2.1_catalogo.html" class="btn btn-outline btn-lg">Ver catálogo</a>
+  </div>
+</div>
+
+<div class="loading-overlay" id="loading"><div class="spinner"></div></div>
+
+<div class="auth-wrapper">
+  <div class="auth-hero">
+    <div class="hero-brand">Style<span>Flow</span></div>
+    <div>
+      <div class="hero-headline">Moda que <em>respira</em><br>contigo.</div>
+      <div class="hero-tagline">Colección Raíces & Esenciales — prendas conscientes para quienes se mueven con intención.</div>
+    </div>
+    <div style="color:rgba(255,255,255,0.3);font-size:0.75rem">© 2025 StyleFlow.</div>
+  </div>
+
+  <div class="auth-form-panel">
+    <div class="auth-form-title">Crea tu cuenta</div>
+    <div class="auth-form-sub">¿Ya tienes cuenta? <a href="1.2_login.html">Inicia sesión aquí</a></div>
+
+    <div class="alert" id="alertMsg"></div>
+
+    <!-- Solo Comprador y Vendedor -->
+    <div class="form-label" style="margin-bottom:0.5rem">Quiero registrarme como</div>
+    <div class="rol-selector">
+      <div class="rol-card selected" id="rol_COMPRADOR" onclick="selRol('COMPRADOR')">
+        <div class="rol-icon">🛍️</div>
+        <div class="rol-label">Comprador</div>
+        <div class="rol-desc">Explora y compra</div>
+      </div>
+      <div class="rol-card" id="rol_VENDEDOR" onclick="selRol('VENDEDOR')">
+        <div class="rol-icon">🏪</div>
+        <div class="rol-label">Vendedor</div>
+        <div class="rol-desc">Publica y vende</div>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Nombre completo *</label>
+      <input type="text" id="f_nombre" class="form-control" placeholder="Tu nombre">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Correo electrónico *</label>
+      <input type="email" id="f_email" class="form-control" placeholder="tu@email.com">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Teléfono <span class="text-small text-muted">(opcional)</span></label>
+      <input type="tel" id="f_telefono" class="form-control" placeholder="+52 55 0000 0000">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Contraseña *</label>
+      <div class="pwd-wrap">
+        <input type="password" id="f_password" class="form-control" placeholder="Mínimo 8 caracteres" oninput="checkPwd(this.value)">
+        <button class="pwd-eye" onclick="togglePwd(this)" type="button">👁</button>
+      </div>
+      <div class="pwd-strength">
+        <div class="pwd-bar"><div class="pwd-fill" id="pwdFill"></div></div>
+        <div class="pwd-label" id="pwdLabel">Ingresa una contraseña</div>
+      </div>
+    </div>
+
+    <!-- Campos extra VENDEDOR -->
+    <div class="extra-fields" id="extra_VENDEDOR">
+      <div class="form-divider">Datos de tu tienda</div>
+      <div class="form-group">
+        <label class="form-label">Nombre de la tienda *</label>
+        <input type="text" id="f_tienda" class="form-control" placeholder="Mi tienda StyleFlow">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Descripción <span class="text-small text-muted">(opcional)</span></label>
+        <textarea id="f_desc_tienda" class="form-control" rows="2" placeholder="Cuéntale a los compradores sobre tu tienda…"></textarea>
+      </div>
+    </div>
+
+    <div class="form-group" style="display:flex;align-items:flex-start;gap:0.75rem;margin-top:0.5rem">
+      <input type="checkbox" id="f_terminos" style="width:16px;height:16px;accent-color:var(--text);flex-shrink:0;margin-top:2px">
+      <label for="f_terminos" style="font-size:0.82rem;color:var(--text-muted);line-height:1.5">
+        Acepto los <a href="#" style="color:var(--terra)">Términos de servicio</a> y la <a href="#" style="color:var(--terra)">Política de privacidad</a>.
+      </label>
+    </div>
+
+    <button class="btn btn-terra btn-submit" style="margin-top:1.25rem" onclick="registrar()">
+      Crear cuenta
+    </button>
+
+    <p class="text-small text-muted mt-2" style="text-align:center">
+      🔒 Tus datos están protegidos con cifrado SSL
+    </p>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../config.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const loading = s => $('loading').classList.toggle('show', s);
+let rolActual = 'COMPRADOR';
+
+function showAlert(msg, type='danger'){
+  const el=$('alertMsg'); el.className=`alert alert-${type} show`; el.textContent=msg;
+  setTimeout(()=>el.classList.remove('show'),8000);
+}
+
+function selRol(rol){
+  rolActual=rol;
+  document.querySelectorAll('.rol-card').forEach(c=>c.classList.remove('selected'));
+  $(`rol_${rol}`).classList.add('selected');
+  const extV=$('extra_VENDEDOR');
+  extV.classList.toggle('show', rol==='VENDEDOR');
+}
+
+function checkPwd(pwd){
+  let s=0;
+  if(pwd.length>=8)s++;
+  if(/[A-Z]/.test(pwd))s++;
+  if(/[0-9]/.test(pwd))s++;
+  if(/[^A-Za-z0-9]/.test(pwd))s++;
+  const colors=['#e24b4a','#ef9f27','#63c757','#2d6a4f'];
+  const labels=['Muy débil','Débil','Buena','Fuerte'];
+  $('pwdFill').style.width=(s*25)+'%';
+  $('pwdFill').style.background=colors[s-1]||'var(--border)';
+  $('pwdLabel').textContent=pwd.length===0?'Ingresa una contraseña':labels[s-1]||'Muy débil';
+}
+
+function togglePwd(btn){
+  const inp=$('f_password'); inp.type=inp.type==='password'?'text':'password';
+  btn.textContent=inp.type==='password'?'👁':'🙈';
+}
+
+async function registrar(){
+  const nombre=$('f_nombre').value.trim();
+  const email=$('f_email').value.trim();
+  const telefono=$('f_telefono').value.trim()||null;
+  const password=$('f_password').value;
+
+  if(!nombre)          { showAlert('El nombre es obligatorio.'); return; }
+  if(!email)           { showAlert('El correo es obligatorio.'); return; }
+  if(password.length<8){ showAlert('La contraseña debe tener al menos 8 caracteres.'); return; }
+  if(!$('f_terminos').checked){ showAlert('Debes aceptar los Términos de servicio.'); return; }
+  if(rolActual==='VENDEDOR' && !$('f_tienda').value.trim()){
+    showAlert('El nombre de la tienda es obligatorio.'); return;
+  }
+
+  loading(true);
+  try {
+    // ── Paso 1: Crear en Supabase Auth ────────────────────────
+    const { data:authData, error:authErr } = await sb.auth.signUp({ email, password });
+    if(authErr) throw new Error(authErr.message);
+    const authId = authData?.user?.id || null;
+
+    // ── Paso 2: Insertar en tabla usuario ─────────────────────
+    const { data:usuData, error:usuErr } = await sb.from('usuario').insert({
+      auth_id: authId, nombre, email, telefono,
+      tipo: rolActual, estado: 'ACTIVO', contrasena_hash: '—'
+    }).select('id_usuario').single();
+
+    if(usuErr) throw new Error('No se pudo crear el perfil: ' + usuErr.message);
+    const id = usuData.id_usuario;
+
+    // ── Paso 3: Tabla hija ISA ────────────────────────────────
+    if(rolActual==='COMPRADOR'){
+      const { error:e } = await sb.from('comprador').insert({
+        id_usuario: id, total_compras:0, puntos_fidelidad:0
+      });
+      if(e) throw new Error('Perfil comprador: '+e.message);
+    } else {
+      const { error:e } = await sb.from('vendedor').insert({
+        id_usuario: id,
+        nombre_tienda: $('f_tienda').value.trim(),
+        descripcion_tienda: $('f_desc_tienda').value.trim()||null,
+        comision_pct:10, calificacion_promedio:0,
+        total_ventas:0, tienda_verificada:false
+      });
+      if(e) throw new Error('Perfil vendedor: '+e.message);
+    }
+
+    loading(false);
+    $('successMsg').textContent = authData?.user?.email_confirmed_at
+      ? '¡Tu cuenta está lista! Ya puedes iniciar sesión.'
+      : 'Revisa tu correo y haz clic en el enlace de confirmación antes de iniciar sesión.';
+    $('successOverlay').classList.add('show');
+
+  } catch(err){
+    loading(false);
+    showAlert('❌ ' + err.message);
+    console.error(err);
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StyleFlow — Detalle de Orden</title>
+  <link rel="stylesheet" href="../styles.css">
+  <style>
+    .detail-layout {
+      display:grid; grid-template-columns:1fr 310px;
+      gap:2rem; align-items:start;
+    }
+    @media(max-width:860px){ .detail-layout{ grid-template-columns:1fr; } }
+
+    .section-block {
+      background:var(--bg-card); border:1px solid var(--border);
+      padding:1.5rem; margin-bottom:1rem;
+    }
+    .section-block-title {
+      font-size:0.72rem; font-weight:600;
+      text-transform:uppercase; letter-spacing:0.14em;
+      color:var(--text-muted); margin-bottom:1rem;
+      padding-bottom:0.6rem; border-bottom:1px solid var(--border-soft);
+    }
+
+    /* Item de orden */
+    .order-item-row {
+      display:grid; grid-template-columns:72px 1fr auto;
+      gap:1rem; align-items:center;
+      padding:0.75rem 0; border-bottom:1px solid var(--border-soft);
+    }
+    .order-item-row:last-child { border-bottom:none; padding-bottom:0; }
+    .order-item-img { width:72px; height:86px; object-fit:cover; border:1px solid var(--border); }
+    .order-item-img-ph { width:72px; height:86px; background:var(--bg-img); border:1px solid var(--border); display:flex; align-items:center; justify-content:center; font-size:1.5rem; }
+    .order-item-name { font-weight:500; font-size:0.9rem; margin-bottom:0.2rem; }
+    .order-item-var  { font-size:0.75rem; color:var(--text-muted); }
+    .order-item-qty  { font-size:0.78rem; color:var(--text-muted); margin-top:0.2rem; }
+    .order-item-price{ font-weight:700; font-size:0.95rem; text-align:right; white-space:nowrap; }
+
+    /* Timeline de envío */
+    .timeline { padding:0.5rem 0; }
+    .timeline-item {
+      display:flex; gap:1rem; align-items:flex-start;
+      padding-bottom:1rem; position:relative;
+    }
+    .timeline-item:not(:last-child)::after {
+      content:''; position:absolute; left:11px; top:24px;
+      width:2px; height:calc(100% - 8px);
+      background:var(--border);
+    }
+    .timeline-dot {
+      width:24px; height:24px; border-radius:50%;
+      background:var(--border); border:2px solid var(--bg-card);
+      flex-shrink:0; display:flex; align-items:center; justify-content:center;
+      font-size:0.7rem; z-index:1;
+    }
+    .timeline-dot.active { background:var(--text); }
+    .timeline-dot.done   { background:var(--success); }
+    .timeline-label { font-size:0.85rem; font-weight:500; }
+    .timeline-sub   { font-size:0.75rem; color:var(--text-muted); }
+
+    /* Panel lateral */
+    .side-panel {
+      background:var(--bg-card); border:1px solid var(--border);
+      padding:1.5rem; position:sticky; top:80px;
+    }
+    .side-panel-title {
+      font-family:'Playfair Display',serif; font-size:1.1rem; font-weight:600;
+      margin-bottom:1rem; padding-bottom:0.75rem;
+      border-bottom:1px solid var(--border-soft);
+    }
+    .meta-row {
+      display:flex; justify-content:space-between;
+      font-size:0.82rem; margin-bottom:0.55rem;
+    }
+    .meta-row .k { color:var(--text-muted); }
+    .meta-row .v { font-weight:600; }
+    .meta-total {
+      display:flex; justify-content:space-between;
+      font-size:1.05rem; font-weight:700;
+      padding-top:0.75rem; margin-top:0.5rem;
+      border-top:1.5px solid var(--border);
+    }
+
+    /* Estado badges */
+    .status-PENDIENTE      { background:rgba(196,110,67,0.12); color:var(--terra-dark); }
+    .status-CONFIRMADO     { background:rgba(12,48,27,0.08);   color:var(--text); }
+    .status-EN_PREPARACION { background:rgba(41,130,189,0.1);  color:#1a6a9a; }
+    .status-ENTREGADO      { background:rgba(45,106,79,0.12);  color:var(--success); }
+    .status-CANCELADO      { background:rgba(155,34,38,0.08);  color:var(--danger); }
+
+    .pago-PENDIENTE    { color:var(--terra); }
+    .pago-PROCESADO    { color:var(--success); }
+    .pago-FALLIDO      { color:var(--danger); }
+    .pago-REEMBOLSADO  { color:#1a6a9a; }
+
+    .breadcrumb {
+      font-size:0.78rem; color:var(--text-muted);
+      margin-bottom:1.5rem; display:flex; align-items:center; gap:0.4rem;
+    }
+    .breadcrumb a { color:var(--text-muted); }
+    .breadcrumb a:hover { color:var(--text); }
+  </style>
+</head>
+<body>
+
+<nav class="navbar">
+  <a class="navbar-brand" href="../modulo2/2.1_catalogo.html">Style<span>Flow</span></a>
+  <ul class="navbar-links">
+    <li><a href="../modulo2/2.1_catalogo.html">Catálogo</a></li>
+    <li><a href="3.1_carrito.html">🛒 Carrito</a></li>
+    <li><a href="3.5_mis_ordenes.html" class="active">Mis órdenes</a></li>
+  </ul>
+</nav>
+
+<div class="loading-overlay" id="loading"><div class="spinner"></div></div>
+
+<div class="container page-wrapper">
+
+  <div class="breadcrumb">
+    <a href="3.5_mis_ordenes.html">Mis órdenes</a>
+    <span>›</span>
+    <span id="breadcrumbId">Cargando…</span>
+  </div>
+
+  <div class="page-header" style="padding-top:0">
+    <div class="eyebrow">Módulo 3 · Interfaz 3.6</div>
+    <div style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap">
+      <h1>Detalle de Orden</h1>
+      <span class="badge" id="estadoBadge"></span>
+    </div>
+  </div>
+
+  <div class="detail-layout">
+
+    <!-- ── COLUMNA PRINCIPAL ──────────────────────────────── -->
+    <div>
+
+      <!-- Productos -->
+      <div class="section-block">
+        <div class="section-block-title">Productos</div>
+        <div id="itemsContainer"><div style="color:var(--text-muted)">Cargando…</div></div>
+      </div>
+
+      <!-- Envío / tracking -->
+      <div class="section-block">
+        <div class="section-block-title">Estado del envío</div>
+        <div id="envioContainer"><div style="color:var(--text-muted);font-size:0.88rem">Sin información de envío aún.</div></div>
+      </div>
+
+      <!-- Dirección -->
+      <div class="section-block">
+        <div class="section-block-title">Dirección de entrega</div>
+        <div id="direccionContainer" style="font-size:0.88rem;color:var(--text-muted);line-height:1.7">—</div>
+      </div>
+
+      <!-- Cupón aplicado -->
+      <div class="section-block" id="cuponSection" style="display:none">
+        <div class="section-block-title">Cupón aplicado</div>
+        <div id="cuponContainer"></div>
+      </div>
+
+      <!-- Notas -->
+      <div class="section-block" id="notasSection" style="display:none">
+        <div class="section-block-title">Notas del pedido</div>
+        <p id="notasContainer" style="font-size:0.88rem;color:var(--text-muted)"></p>
+      </div>
+    </div>
+
+    <!-- ── SIDEBAR ────────────────────────────────────────── -->
+    <div class="side-panel">
+      <div class="side-panel-title">Resumen</div>
+
+      <div class="meta-row">
+        <span class="k">Fecha</span>
+        <span class="v" id="metaFecha">—</span>
+      </div>
+      <div class="meta-row">
+        <span class="k">Subtotal</span>
+        <span class="v" id="metaSubtotal">—</span>
+      </div>
+      <div class="meta-row" id="metaRowDesc" style="display:none">
+        <span class="k">Descuento</span>
+        <span class="v" style="color:var(--success)" id="metaDesc">—</span>
+      </div>
+      <div class="meta-row">
+        <span class="k">Envío</span>
+        <span class="v" id="metaEnvio">—</span>
+      </div>
+      <div class="meta-total">
+        <span>Total</span>
+        <span id="metaTotal">—</span>
+      </div>
+
+      <hr class="divider">
+
+      <!-- Pago -->
+      <div class="section-block-title" style="margin-bottom:0.75rem">Pago</div>
+      <div class="meta-row">
+        <span class="k">Método</span>
+        <span class="v" id="pagoMetodo">—</span>
+      </div>
+      <div class="meta-row">
+        <span class="k">Estado</span>
+        <span class="v" id="pagoEstado">—</span>
+      </div>
+      <div class="meta-row">
+        <span class="k">Referencia</span>
+        <span class="v" id="pagoRef" style="font-family:monospace;font-size:0.75rem">—</span>
+      </div>
+
+      <hr class="divider">
+
+      <!-- Acciones -->
+      <div style="display:flex;flex-direction:column;gap:0.6rem">
+        <a href="3.5_mis_ordenes.html" class="btn btn-outline btn-sm" style="width:100%">← Mis órdenes</a>
+        <button class="btn btn-ghost btn-sm" id="btnDevolver" style="width:100%;display:none"
+                onclick="solicitarDevolucion()">
+          Solicitar devolución
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../config.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const loading = s => $('loading').classList.toggle('show', s);
+const fmt = n => '$' + Number(n).toLocaleString('es-MX',{minimumFractionDigits:2});
+
+const params   = new URLSearchParams(location.search);
+const ID_ORDEN = params.get('id');
+
+const ESTADO_LABEL = {
+  PENDIENTE:'Pendiente', CONFIRMADO:'Confirmado',
+  EN_PREPARACION:'En preparación', ENTREGADO:'Entregado', CANCELADO:'Cancelado'
+};
+
+const ENVIO_STEPS = ['PREPARANDO','EN_TRANSITO','ENTREGADO'];
+const ENVIO_LABEL = { PREPARANDO:'Preparando',EN_TRANSITO:'En tránsito',ENTREGADO:'Entregado',DEVUELTO:'Devuelto' };
+
+async function loadOrden(){
+  if(!ID_ORDEN){ $('breadcrumbId').textContent='Sin ID'; return; }
+  loading(true);
+
+  const { data: orden, error } = await sb.from('orden')
+    .select(`
+      id_orden, fecha_creacion, estado, subtotal, descuento_total, costo_envio, total_final, notas,
+      detalle_orden (
+        id_detalle, cantidad, precio_unitario, descuento, subtotal,
+        sku_variante (
+          talla, color,
+          producto ( id_producto, nombre, imagen_producto(url,orden) )
+        )
+      ),
+      pago ( metodo, monto, estado, referencia ),
+      envio ( estado_envio, numero_guia, transportista, fecha_estimada, fecha_real ),
+      direccion ( calle, ciudad, estado, codigo_postal, pais ),
+      cupon_orden (
+        cupon ( codigo, tipo_descuento, valor )
+      )
+    `)
+    .eq('id_orden', ID_ORDEN)
+    .single();
+
+  loading(false);
+
+  if(error || !orden){
+    $('breadcrumbId').textContent='No encontrada';
+    return;
+  }
+
+  // ── Cabecera ─────────────────────────────────────────────
+  const shortId = orden.id_orden.substring(0,8).toUpperCase();
+  document.title = `StyleFlow — Orden ${shortId}`;
+  $('breadcrumbId').textContent = `# ${shortId}`;
+  $('estadoBadge').textContent  = ESTADO_LABEL[orden.estado] || orden.estado;
+  $('estadoBadge').className    = `badge status-${orden.estado}`;
+
+  // ── Items ─────────────────────────────────────────────────
+  $('itemsContainer').innerHTML = (orden.detalle_orden||[]).map(d=>{
+    const imgs   = (d.sku_variante?.producto?.imagen_producto||[]).sort((a,b)=>a.orden-b.orden);
+    const imgUrl = imgs[0]?.url;
+    const nombre = d.sku_variante?.producto?.nombre || 'Producto';
+    const idProd = d.sku_variante?.producto?.id_producto;
+    const vars   = [d.sku_variante?.talla&&`T: ${d.sku_variante.talla}`, d.sku_variante?.color&&`C: ${d.sku_variante.color}`].filter(Boolean).join(' · ');
+
+    return `
+      <div class="order-item-row">
+        ${imgUrl
+          ? `<a href="../modulo2/2.2_detalle.html?id=${idProd}"><img class="order-item-img" src="${imgUrl}" alt="${nombre}" onerror="this.style.display='none'" onerror="this.src=\'https://picsum.photos/seed/fallback/640/640\';this.onerror=null"></a>`
+          : `<div class="order-item-img-ph">🌿</div>`}
+        <div>
+          <div class="order-item-name">
+            <a href="../modulo2/2.2_detalle.html?id=${idProd}" style="color:inherit">${nombre}</a>
+          </div>
+          <div class="order-item-var">${vars}</div>
+          <div class="order-item-qty">× ${d.cantidad} · ${fmt(d.precio_unitario)} c/u</div>
+        </div>
+        <div class="order-item-price">${fmt(d.subtotal)}</div>
+      </div>`;
+  }).join('');
+
+  // ── Totales ───────────────────────────────────────────────
+  $('metaFecha').textContent    = new Date(orden.fecha_creacion).toLocaleDateString('es-MX',{day:'2-digit',month:'long',year:'numeric'});
+  $('metaSubtotal').textContent = fmt(orden.subtotal);
+  $('metaEnvio').textContent    = fmt(orden.costo_envio);
+  $('metaTotal').textContent    = fmt(orden.total_final);
+  if(orden.descuento_total > 0){
+    $('metaRowDesc').style.display='flex';
+    $('metaDesc').textContent = '−'+fmt(orden.descuento_total);
+  }
+
+  // ── Pago ──────────────────────────────────────────────────
+  const pago = orden.pago;
+  if(pago){
+    $('pagoMetodo').textContent = pago.metodo || '—';
+    $('pagoEstado').textContent = pago.estado  || '—';
+    $('pagoEstado').className   = `v pago-${pago.estado}`;
+    $('pagoRef').textContent    = pago.referencia || 'N/A';
+  }
+
+  // ── Envío / timeline ─────────────────────────────────────
+  const envio = orden.envio;
+  if(envio){
+    const currentStep = ENVIO_STEPS.indexOf(envio.estado_envio);
+    const timelineHtml = ENVIO_STEPS.map((step, i)=>{
+      const done   = i < currentStep;
+      const active = i === currentStep;
+      const label  = ENVIO_LABEL[step];
+      let sub = '';
+      if(step==='EN_TRANSITO' && envio.numero_guia) sub = `Guía: ${envio.numero_guia} · ${envio.transportista||''}`;
+      if(step==='ENTREGADO' && envio.fecha_real) sub = `Entregado: ${new Date(envio.fecha_real).toLocaleDateString('es-MX')}`;
+      if(step==='PREPARANDO' && envio.fecha_estimada) sub = `Estimado: ${new Date(envio.fecha_estimada).toLocaleDateString('es-MX')}`;
+
+      return `
+        <div class="timeline-item">
+          <div class="timeline-dot ${done?'done':active?'active':''}">
+            ${done?'✓':active?'●':''}
+          </div>
+          <div>
+            <div class="timeline-label" style="${done?'color:var(--success)':active?'font-weight:700':''}">${label}</div>
+            ${sub?`<div class="timeline-sub">${sub}</div>`:''}
+          </div>
+        </div>`;
+    }).join('');
+
+    $('envioContainer').innerHTML = `<div class="timeline">${timelineHtml}</div>`;
+  }
+
+  // ── Dirección ─────────────────────────────────────────────
+  const dir = orden.direccion;
+  if(dir){
+    $('direccionContainer').innerHTML=`
+      <strong>${dir.calle}</strong><br>
+      ${dir.ciudad}, ${dir.estado} ${dir.codigo_postal}<br>
+      ${dir.pais}`;
+  }
+
+  // ── Cupón ─────────────────────────────────────────────────
+  const cupones = orden.cupon_orden||[];
+  if(cupones.length>0){
+    $('cuponSection').style.display='block';
+    $('cuponContainer').innerHTML = cupones.map(co=>`
+      <div style="font-size:0.85rem">
+        🏷 <strong>${co.cupon?.codigo}</strong> —
+        ${co.cupon?.tipo_descuento==='PORCENTAJE'?co.cupon?.valor+'%':fmt(co.cupon?.valor)} de descuento
+      </div>`).join('');
+  }
+
+  // ── Notas ─────────────────────────────────────────────────
+  if(orden.notas){
+    $('notasSection').style.display='block';
+    $('notasContainer').textContent=orden.notas;
+  }
+
+  // ── Botón devolución (solo si entregado) ──────────────────
+  if(orden.estado==='ENTREGADO'){
+    $('btnDevolver').style.display='block';
+  }
+}
+
+function solicitarDevolucion(){
+  window.location.href = `../modulo6/6.1_solicitar_devolucion.html?id_orden=${ID_ORDEN}`;
+}
+
+loadOrden();
+</script>
+</body>
+</html>

@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StyleFlow — Seguimiento de Pedido</title>
+  <link rel="stylesheet" href="../styles.css">
+  <style>
+    .tracking-layout {
+      display: grid;
+      grid-template-columns: 1fr 300px;
+      gap: 2rem;
+      align-items: start;
+      max-width: 900px;
+      margin: 0 auto;
+    }
+    @media(max-width:780px){ .tracking-layout{ grid-template-columns:1fr; } }
+
+    /* Búsqueda de guía */
+    .track-search {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      padding: 1.75rem;
+      margin-bottom: 1.5rem;
+      max-width: 640px;
+      margin-left: auto; margin-right: auto;
+    }
+    .track-search-title {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.1rem; font-weight: 600;
+      margin-bottom: 1rem;
+    }
+    .track-input-row {
+      display: flex; gap: 0.75rem;
+    }
+    .track-input-row input { flex: 1; font-family: monospace; font-size: 0.95rem; }
+
+    /* Estado grande */
+    .tracking-status-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      padding: 1.75rem;
+      text-align: center;
+      margin-bottom: 1rem;
+    }
+    .ts-icon  { font-size: 3.5rem; margin-bottom: 0.75rem; }
+    .ts-title {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.5rem; font-weight: 600;
+      margin-bottom: 0.3rem;
+    }
+    .ts-sub { font-size: 0.88rem; color: var(--text-muted); }
+    .guia-display {
+      display: inline-block;
+      font-family: monospace; font-size: 1rem;
+      font-weight: 700; letter-spacing: 0.12em;
+      background: var(--bg-soft);
+      border: 1px solid var(--border);
+      padding: 5px 16px; margin-top: 0.85rem;
+    }
+
+    /* Timeline vertical */
+    .tracking-timeline {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      padding: 1.5rem;
+      margin-bottom: 1rem;
+    }
+    .tracking-timeline-title {
+      font-size: 0.72rem; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.14em;
+      color: var(--text-muted); margin-bottom: 1.25rem;
+    }
+    .tl-step {
+      display: flex; gap: 1rem;
+      align-items: flex-start;
+      padding-bottom: 1.25rem;
+      position: relative;
+    }
+    .tl-step:not(:last-child)::after {
+      content: '';
+      position: absolute; left: 15px; top: 32px;
+      width: 2px; height: calc(100% - 16px);
+      background: var(--border-soft);
+    }
+    .tl-dot-wrap {
+      position: relative; z-index: 1; flex-shrink: 0;
+    }
+    .tl-dot-big {
+      width: 32px; height: 32px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1rem;
+      border: 2px solid var(--border);
+      background: var(--bg-card);
+    }
+    .tl-dot-big.done   { background: var(--success); border-color: var(--success); }
+    .tl-dot-big.active { background: var(--text); border-color: var(--text); }
+    .tl-content { flex: 1; padding-top: 4px; }
+    .tl-step-label {
+      font-weight: 600; font-size: 0.9rem;
+      margin-bottom: 0.2rem;
+    }
+    .tl-step-sub { font-size: 0.78rem; color: var(--text-muted); }
+    .tl-step-date{ font-size: 0.75rem; color: var(--text-muted); margin-top: 2px; }
+
+    /* Estimado countdown */
+    .estimado-box {
+      background: rgba(196,110,67,0.07);
+      border: 1px solid rgba(196,110,67,0.2);
+      padding: 0.85rem 1rem;
+      display: flex; align-items: center; gap: 0.75rem;
+      margin-bottom: 1rem; font-size: 0.85rem;
+    }
+    .estimado-icon { font-size: 1.3rem; }
+    .estimado-label { color: var(--text-muted); }
+    .estimado-date  { font-weight: 700; color: var(--terra-dark); }
+
+    /* Dirección */
+    .dir-card {
+      background: var(--bg-card); border: 1px solid var(--border);
+      padding: 1.5rem; position: sticky; top: 80px;
+    }
+    .dir-card-title {
+      font-size: 0.72rem; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.14em;
+      color: var(--text-muted); margin-bottom: 0.85rem;
+    }
+    .dir-text {
+      font-size: 0.85rem; line-height: 1.7;
+      color: var(--text-muted);
+    }
+    .dir-text strong { color: var(--text); }
+
+    /* Carrier badge */
+    .carrier-badge {
+      display: inline-flex; align-items: center; gap: 0.4rem;
+      padding: 4px 12px; border: 1px solid var(--border);
+      border-radius: 2px; font-size: 0.8rem; font-weight: 600;
+      margin-top: 0.75rem;
+    }
+
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+
+<nav class="navbar">
+  <a class="navbar-brand" href="../modulo2/2.1_catalogo.html">Style<span>Flow</span></a>
+  <ul class="navbar-links">
+    <li><a href="../modulo2/2.1_catalogo.html">Catálogo</a></li>
+    <li><a href="../modulo3/3.1_carrito.html">🛒 Carrito</a></li>
+    <li><a href="../modulo3/3.5_mis_ordenes.html">Mis órdenes</a></li>
+  </ul>
+</nav>
+
+<div class="loading-overlay" id="loading"><div class="spinner"></div></div>
+
+<div class="container page-wrapper">
+
+  <div class="page-header">
+    <div class="eyebrow">Módulo 5 · Interfaz 5.3</div>
+    <h1>Seguimiento de Pedido</h1>
+    <p>Consulta en tiempo real dónde está tu paquete</p>
+  </div>
+
+  <!-- Búsqueda por guía -->
+  <div class="track-search">
+    <div class="track-search-title">🔍 Rastrear por número de guía</div>
+    <div class="track-input-row">
+      <input type="text" id="guiaInput" class="form-control"
+             placeholder="Ej: JD1234567890"
+             style="text-transform:uppercase;font-family:monospace"
+             onkeydown="if(event.key==='Enter') buscarPorGuia()">
+      <button class="btn btn-primary" onclick="buscarPorGuia()">Rastrear</button>
+    </div>
+    <p class="text-small text-muted mt-1">
+      También puedes rastrear desde
+      <a href="../modulo3/3.5_mis_ordenes.html" style="color:var(--terra);text-decoration:underline">Mis órdenes</a>.
+    </p>
+  </div>
+
+  <div class="alert" id="alertMsg"></div>
+
+  <!-- Resultado del tracking -->
+  <div id="trackingResult" class="hidden">
+
+    <!-- Fecha estimada -->
+    <div class="estimado-box" id="estimadoBox" style="display:none">
+      <span class="estimado-icon">📅</span>
+      <div>
+        <span class="estimado-label">Entrega estimada: </span>
+        <span class="estimado-date" id="estimadoFecha">—</span>
+      </div>
+    </div>
+
+    <div class="tracking-layout">
+
+      <!-- ── Tracking principal ──────────────────────── -->
+      <div>
+        <!-- Estado visual -->
+        <div class="tracking-status-card">
+          <div class="ts-icon"  id="tsIcon">📦</div>
+          <div class="ts-title" id="tsTitle">—</div>
+          <div class="ts-sub"   id="tsSub">—</div>
+          <div class="guia-display" id="tsGuia">—</div>
+          <div style="margin-top:0.5rem">
+            <span class="carrier-badge" id="tsCarrier">—</span>
+          </div>
+        </div>
+
+        <!-- Timeline -->
+        <div class="tracking-timeline">
+          <div class="tracking-timeline-title">Progreso del envío</div>
+          <div id="timelineContainer"></div>
+        </div>
+      </div>
+
+      <!-- ── Sidebar dirección ───────────────────────── -->
+      <div class="dir-card">
+        <div class="dir-card-title">Dirección de entrega</div>
+        <div id="trackMap" style="height:130px;border:1px solid var(--border);border-radius:2px;margin-bottom:0.75rem;display:none"></div>
+        <div class="dir-text" id="dirText">—</div>
+
+        <hr class="divider">
+
+        <div class="dir-card-title">Orden</div>
+        <div style="font-family:monospace;font-size:0.78rem;margin-bottom:0.5rem" id="sideOrdenId">—</div>
+        <a id="sideLinkOrden" href="#" class="btn btn-outline btn-sm" style="width:100%">
+          Ver detalle de orden
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../config.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const loading = s => $('loading').classList.toggle('show', s);
+
+function showAlert(msg, type='danger'){
+  const el=$('alertMsg'); el.className=`alert alert-${type} show`; el.textContent=msg;
+  setTimeout(()=>el.classList.remove('show'),5000);
+}
+
+const CARRIER_ICON = {
+  DHL:'🟡', FedEx:'🟠', Estafeta:'🔵', Redpack:'🔴', UPS:'🟤'
+};
+
+const ESTADOS_CONFIG = {
+  PREPARANDO:  { icon:'📦', title:'Preparando tu pedido', sub:'El vendedor está empacando tu pedido.' },
+  EN_TRANSITO: { icon:'🚚', title:'En camino',            sub:'Tu paquete está en ruta hacia tu domicilio.' },
+  ENTREGADO:   { icon:'✅', title:'¡Pedido entregado!',   sub:'Tu pedido fue entregado exitosamente.' },
+  DEVUELTO:    { icon:'↩',  title:'Paquete devuelto',     sub:'El paquete fue devuelto al remitente.' }
+};
+
+const STEPS_ORDER = ['PREPARANDO','EN_TRANSITO','ENTREGADO'];
+
+function renderTimeline(estadoActual, fechaCreacion, fechaReal, fechaEstimada){
+  const idx = STEPS_ORDER.indexOf(estadoActual);
+
+  const steps = [
+    {
+      key:'PREPARANDO',
+      label:'Pedido recibido',
+      sub:'El vendedor confirmó tu pedido.',
+      date: fechaCreacion
+    },
+    {
+      key:'EN_TRANSITO',
+      label:'En tránsito',
+      sub:'Tu paquete fue enviado.',
+      date: idx >= 1 ? new Date().toISOString() : null
+    },
+    {
+      key:'ENTREGADO',
+      label:'Entregado',
+      sub:`Entrega${fechaEstimada?' estimada: '+fmtDate(fechaEstimada):''}`,
+      date: fechaReal
+    }
+  ];
+
+  $('timelineContainer').innerHTML = steps.map((s,i)=>{
+    const done   = i <  idx;
+    const active = i === idx;
+    const dotCls = done?'done':active?'active':'';
+    const icon   = done?'✓':active?'●':'○';
+
+    return `<div class="tl-step">
+      <div class="tl-dot-wrap">
+        <div class="tl-dot-big ${dotCls}">${done?'✓':active?'⬤':'○'}</div>
+      </div>
+      <div class="tl-content">
+        <div class="tl-step-label" style="${done?'color:var(--success)':active?'font-weight:700':''}">${s.label}</div>
+        <div class="tl-step-sub">${s.sub}</div>
+        ${s.date?`<div class="tl-step-date">${fmtDateTime(s.date)}</div>`:''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function fmtDate(d){
+  return d ? new Date(d).toLocaleDateString('es-MX',{weekday:'long',day:'numeric',month:'long'}) : '—';
+}
+function fmtDateTime(d){
+  return d ? new Date(d).toLocaleString('es-MX',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}) : '—';
+}
+
+// ── Cargar tracking por guía ────────────────────────────────
+async function buscarPorGuia(){
+  const guia = $('guiaInput').value.trim().toUpperCase();
+  if(!guia){ showAlert('Ingresa un número de guía.'); return; }
+  loading(true);
+
+  const { data:envio, error } = await sb.from('envio')
+    .select(`
+      id_envio, id_orden, numero_guia, transportista,
+      estado_envio, fecha_estimada, fecha_real, observaciones,
+      direccion( calle, ciudad, estado, codigo_postal, pais )
+    `)
+    .ilike('numero_guia', guia)
+    .single();
+
+  loading(false);
+
+  if(error||!envio){
+    showAlert(`No encontramos un envío con la guía "${guia}". Verifica el número e intenta de nuevo.`);
+    return;
+  }
+
+  renderTracking(envio);
+}
+
+// ── Cargar tracking por id_orden ────────────────────────────
+async function loadByOrden(idOrden){
+  loading(true);
+  const { data:envio } = await sb.from('envio')
+    .select(`
+      id_envio, id_orden, numero_guia, transportista,
+      estado_envio, fecha_estimada, fecha_real, observaciones,
+      direccion( calle, ciudad, estado, codigo_postal, pais )
+    `)
+    .eq('id_orden', idOrden)
+    .single();
+  loading(false);
+
+  if(!envio){
+    showAlert('No hay información de envío para esta orden aún.','info');
+    return;
+  }
+  renderTracking(envio);
+}
+
+// ── Renderizar la pantalla de tracking ──────────────────────
+async function renderTracking(envio){
+  const cfg = ESTADOS_CONFIG[envio.estado_envio] || ESTADOS_CONFIG.PREPARANDO;
+
+  $('tsIcon').textContent  = cfg.icon;
+  $('tsTitle').textContent = cfg.title;
+  $('tsSub').textContent   = cfg.sub;
+  $('tsGuia').textContent  = envio.numero_guia || 'Sin guía';
+  $('tsCarrier').innerHTML =
+    `${CARRIER_ICON[envio.transportista]||'📦'} ${envio.transportista||'—'}`;
+
+  // Fecha estimada
+  if(envio.fecha_estimada && envio.estado_envio !== 'ENTREGADO'){
+    $('estimadoBox').style.display='flex';
+    $('estimadoFecha').textContent = fmtDate(envio.fecha_estimada);
+  }
+
+  // Dirección
+  const d = envio.direccion;
+  $('dirText').innerHTML = d
+    ? `<strong>${d.calle}</strong><br>${d.ciudad}, ${d.estado} ${d.codigo_postal}<br>${d.pais}`
+    : 'Sin información de dirección.';
+
+  // Orden sidebar
+  $('sideOrdenId').textContent  = '# '+(envio.id_orden||'').substring(0,8).toUpperCase();
+  $('sideLinkOrden').href       = `../modulo3/3.6_detalle_orden.html?id=${envio.id_orden}`;
+
+  // Obtener fecha creación de la orden
+  const { data:orden } = await sb.from('orden')
+    .select('fecha_creacion')
+    .eq('id_orden', envio.id_orden)
+    .single();
+
+  renderTimeline(
+    envio.estado_envio,
+    orden?.fecha_creacion,
+    envio.fecha_real,
+    envio.fecha_estimada
+  );
+
+  // Prellenar guía en el input
+  $('guiaInput').value = envio.numero_guia || '';
+
+  $('trackingResult').classList.remove('hidden');
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+// ── Init ────────────────────────────────────────────────────
+(async()=>{
+  const params  = new URLSearchParams(location.search);
+  const idOrden = params.get('id_orden');
+  const guia    = params.get('guia');
+
+  if(idOrden)   await loadByOrden(idOrden);
+  else if(guia) { $('guiaInput').value=guia; await buscarPorGuia(); }
+})();
+</script>
+
+</body>
+</html>

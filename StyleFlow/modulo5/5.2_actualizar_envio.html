@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StyleFlow — Actualizar Envío</title>
+  <link rel="stylesheet" href="../styles.css">
+  <style>
+    .update-layout {
+      display: grid;
+      grid-template-columns: 1fr 300px;
+      gap: 2rem;
+      align-items: start;
+    }
+    @media(max-width:820px){ .update-layout{ grid-template-columns:1fr; } }
+
+    .section-card {
+      background:var(--bg-card); border:1px solid var(--border);
+      padding:1.5rem; margin-bottom:1rem;
+    }
+    .section-card-title {
+      font-size:0.72rem; font-weight:600; text-transform:uppercase;
+      letter-spacing:0.14em; color:var(--text-muted);
+      margin-bottom:1rem; padding-bottom:0.6rem;
+      border-bottom:1px solid var(--border-soft);
+      display:flex; justify-content:space-between; align-items:center;
+    }
+
+    /* Estado pipeline */
+    .estado-pipeline {
+      display: flex;
+      gap: 0;
+      margin-bottom: 1.5rem;
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .pipeline-step {
+      flex: 1;
+      padding: 0.75rem 0.5rem;
+      text-align: center;
+      background: var(--bg-soft);
+      border-right: 1px solid var(--border);
+      cursor: pointer;
+      transition: all 0.2s;
+      position: relative;
+    }
+    .pipeline-step:last-child { border-right: none; }
+    .pipeline-step.done {
+      background: var(--success);
+      color: #fff;
+    }
+    .pipeline-step.active {
+      background: var(--text);
+      color: #fff;
+    }
+    .pipeline-step.next:hover {
+      background: rgba(12,48,27,0.06);
+      border-color: var(--text);
+    }
+    .ps-icon  { font-size: 1.2rem; margin-bottom: 0.2rem; }
+    .ps-label { font-size: 0.68rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; }
+    .ps-check {
+      position: absolute; top: 4px; right: 4px;
+      font-size: 0.65rem; font-weight: 700;
+    }
+
+    /* Datos actuales del envío */
+    .envio-data-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 0.6rem 0; border-bottom: 1px solid var(--border-soft);
+      font-size: 0.85rem;
+    }
+    .envio-data-row:last-child { border-bottom: none; }
+    .envio-data-row .k { color: var(--text-muted); }
+    .envio-data-row .v { font-weight: 600; }
+    .envio-data-row .edit-inline {
+      display: none; gap: 0.4rem; align-items: center;
+    }
+    .envio-data-row:hover .edit-inline { display: flex; }
+    .envio-data-row:hover .v { display: none; }
+    .inline-input {
+      background: var(--bg); border: 1.5px solid var(--border);
+      border-radius: 2px; padding: 3px 8px;
+      font-size: 0.82rem; color: var(--text); width: 180px;
+    }
+    .inline-input:focus { border-color: var(--text); outline: none; }
+
+    /* Fecha real */
+    .fecha-real-section {
+      background: rgba(45,106,79,0.06);
+      border: 1px solid rgba(45,106,79,0.2);
+      padding: 1rem;
+      display: none;
+    }
+    .fecha-real-section.show { display: block; }
+
+    /* Info sidebar */
+    .info-sidebar {
+      background: var(--bg-card); border: 1px solid var(--border);
+      padding: 1.5rem; position: sticky; top: 80px;
+    }
+    .info-sidebar-title {
+      font-family:'Playfair Display',serif; font-size:1rem; font-weight:600;
+      margin-bottom:0.85rem; padding-bottom:0.6rem;
+      border-bottom:1px solid var(--border-soft);
+    }
+    .si-row {
+      display:flex; justify-content:space-between;
+      font-size:0.82rem; margin-bottom:0.45rem; color:var(--text-muted);
+    }
+    .si-row .v { font-weight:600; color:var(--text); }
+
+    /* Historial de cambios (log visual) */
+    .log-entry {
+      display: flex; gap: 0.75rem; align-items: flex-start;
+      padding: 0.5rem 0; border-bottom: 1px solid var(--border-soft);
+      font-size: 0.8rem;
+    }
+    .log-entry:last-child { border-bottom: none; }
+    .log-dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: var(--border); flex-shrink: 0; margin-top: 4px;
+    }
+    .log-dot.green { background: var(--success); }
+    .log-dot.terra { background: var(--terra); }
+    .log-entry .lt { color: var(--text-muted); white-space: nowrap; }
+
+    /* Toast */
+    .toast {
+      position:fixed; bottom:2rem; right:2rem;
+      background:var(--success); color:#fff;
+      padding:0.75rem 1.25rem; border-radius:2px;
+      font-size:0.85rem; font-weight:500;
+      opacity:0; transform:translateY(10px);
+      transition:all 0.3s; z-index:200;
+    }
+    .toast.show { opacity:1; transform:translateY(0); }
+  </style>
+</head>
+<body>
+
+<nav class="navbar">
+  <a class="navbar-brand" href="../modulo2/2.1_catalogo.html">Style<span>Flow</span></a>
+  <ul class="navbar-links">
+    <li><a href="5.1_crear_envio.html">Crear envío</a></li>
+    <li><a href="5.4_panel_envios.html" class="active">Panel de envíos</a></li>
+  </ul>
+</nav>
+
+<div class="loading-overlay" id="loading"><div class="spinner"></div></div>
+<div class="toast" id="toast"></div>
+
+<div class="container page-wrapper">
+
+  <div class="page-header">
+    <div class="eyebrow">Módulo 5 · Interfaz 5.2</div>
+    <h1>Actualizar Estado de Envío</h1>
+    <p>Avanza el estado logístico y registra la fecha de entrega</p>
+  </div>
+
+  <div class="alert" id="alertMsg"></div>
+
+  <!-- Si no hay id_envio en URL, mostrar selector -->
+  <div id="envioSelector" style="margin-bottom:1.5rem;display:none">
+    <label class="form-label">Seleccionar envío</label>
+    <select class="form-control" id="envioSelect" onchange="loadEnvio(this.value)" style="max-width:520px">
+      <option value="">— Elige un envío —</option>
+    </select>
+  </div>
+
+  <div class="update-layout" id="mainLayout" style="display:none">
+
+    <!-- ── Columna principal ──────────────────────────── -->
+    <div>
+
+      <!-- Pipeline de estado -->
+      <div class="section-card">
+        <div class="section-card-title">Estado del envío</div>
+
+        <div class="estado-pipeline" id="pipeline">
+          <div class="pipeline-step" id="ps_PREPARANDO" onclick="cambiarEstado('PREPARANDO')">
+            <div class="ps-icon">📦</div>
+            <div class="ps-label">Preparando</div>
+          </div>
+          <div class="pipeline-step" id="ps_EN_TRANSITO" onclick="cambiarEstado('EN_TRANSITO')">
+            <div class="ps-icon">🚚</div>
+            <div class="ps-label">En tránsito</div>
+          </div>
+          <div class="pipeline-step" id="ps_ENTREGADO" onclick="cambiarEstado('ENTREGADO')">
+            <div class="ps-icon">✅</div>
+            <div class="ps-label">Entregado</div>
+          </div>
+          <div class="pipeline-step" id="ps_DEVUELTO" onclick="cambiarEstado('DEVUELTO')">
+            <div class="ps-icon">↩</div>
+            <div class="ps-label">Devuelto</div>
+          </div>
+        </div>
+
+        <!-- Sección fecha real (aparece al marcar ENTREGADO) -->
+        <div class="fecha-real-section" id="fechaRealSection">
+          <div class="form-label" style="margin-bottom:0.5rem">
+            ✅ Fecha real de entrega
+          </div>
+          <div style="display:flex;gap:0.75rem;align-items:center">
+            <input type="datetime-local" id="f_fechaReal" class="form-control" style="max-width:220px">
+            <button class="btn btn-primary btn-sm" onclick="guardarFechaReal()">Confirmar entrega</button>
+          </div>
+          <p class="text-small text-muted mt-1">
+            Al confirmar, la orden se marcará automáticamente como <strong>ENTREGADO</strong>.
+          </p>
+        </div>
+      </div>
+
+      <!-- Datos del envío (editables inline) -->
+      <div class="section-card">
+        <div class="section-card-title">
+          Datos del envío
+          <button class="btn btn-outline btn-sm" onclick="saveEnvioData()">Guardar cambios</button>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Número de guía</label>
+          <input type="text" id="e_guia" class="form-control"
+                 style="text-transform:uppercase;font-family:monospace">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Transportista</label>
+          <input type="text" id="e_transportista" class="form-control">
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label class="form-label">Fecha estimada</label>
+            <input type="date" id="e_estimada" class="form-control">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Peso (kg)</label>
+            <input type="number" id="e_peso" class="form-control" min="0" step="0.1">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Observaciones</label>
+          <textarea id="e_obs" class="form-control" rows="2"></textarea>
+        </div>
+      </div>
+
+      <!-- Log de historial simulado -->
+      <div class="section-card">
+        <div class="section-card-title">Historial de actualizaciones</div>
+        <div id="logContainer">
+          <div class="log-entry">
+            <div class="log-dot terra"></div>
+            <div>
+              <div>Envío creado — estado inicial: <strong>PREPARANDO</strong></div>
+              <div class="lt" id="logCreacion">—</div>
+            </div>
+          </div>
+          <div id="logUpdates"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Sidebar ────────────────────────────────────── -->
+    <div class="info-sidebar">
+      <div class="info-sidebar-title">Resumen del envío</div>
+
+      <div class="si-row"><span>ID envío</span>
+        <span class="v" id="siId" style="font-family:monospace;font-size:0.72rem">—</span></div>
+      <div class="si-row"><span>Orden</span>
+        <span class="v" id="siOrden" style="font-family:monospace;font-size:0.72rem">—</span></div>
+      <div class="si-row"><span>Guía</span>
+        <span class="v" id="siGuia" style="font-family:monospace;font-size:0.75rem">—</span></div>
+      <div class="si-row"><span>Transportista</span>
+        <span class="v" id="siCarrier">—</span></div>
+      <div class="si-row"><span>Estado</span>
+        <span class="v" id="siEstado">—</span></div>
+      <div class="si-row"><span>Estimado</span>
+        <span class="v" id="siEstimada">—</span></div>
+      <div class="si-row"><span>Entregado</span>
+        <span class="v" id="siReal">—</span></div>
+      <div class="si-row"><span>Peso</span>
+        <span class="v" id="siPeso">—</span></div>
+
+      <hr class="divider">
+
+      <div class="si-row"><span>Dir. entrega</span></div>
+      <div id="siDireccion" style="font-size:0.78rem;color:var(--text-muted);line-height:1.5;margin-bottom:1rem">—</div>
+
+      <div style="display:flex;flex-direction:column;gap:0.5rem">
+        <a id="btnVerOrden" href="#" class="btn btn-outline btn-sm" style="width:100%">Ver orden →</a>
+        <a href="5.4_panel_envios.html" class="btn btn-ghost btn-sm" style="width:100%">← Panel de envíos</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../config.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const loading = s => $('loading').classList.toggle('show', s);
+
+let ID_ENVIO     = null;
+let envioActual  = null;
+const ESTADOS    = ['PREPARANDO','EN_TRANSITO','ENTREGADO','DEVUELTO'];
+const ESTADO_LABEL = {
+  PREPARANDO:'Preparando', EN_TRANSITO:'En tránsito',
+  ENTREGADO:'Entregado',   DEVUELTO:'Devuelto'
+};
+const updates = [];
+
+function showToast(msg, ok=true){
+  const t=$('toast'); t.textContent=msg;
+  t.style.background=ok?'var(--success)':'var(--danger)';
+  t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2500);
+}
+function showAlert(msg,type='danger'){
+  const el=$('alertMsg'); el.className=`alert alert-${type} show`; el.textContent=msg;
+  setTimeout(()=>el.classList.remove('show'),5000);
+}
+const fmtDate = d => d ? new Date(d).toLocaleDateString('es-MX',{day:'2-digit',month:'short',year:'numeric'}) : '—';
+
+// ── Actualizar pipeline visual ──────────────────────────────
+function renderPipeline(estadoActual){
+  const idx = ESTADOS.indexOf(estadoActual);
+  ESTADOS.forEach((e,i)=>{
+    const el=$(`ps_${e}`);
+    if(!el) return;
+    el.className='pipeline-step';
+    const check=$(`ps_${e}_check`);
+
+    if(i < idx){
+      el.classList.add('done');
+      el.innerHTML=el.innerHTML; // preserve
+    } else if(i===idx){
+      el.classList.add('active');
+    } else {
+      el.classList.add('next');
+    }
+  });
+  // Mostrar sección fecha real si estado es ENTREGADO
+  $('fechaRealSection').classList.toggle('show', estadoActual==='ENTREGADO');
+  if(estadoActual==='ENTREGADO'){
+    const now=new Date(); const pad=n=>String(n).padStart(2,'0');
+    $('f_fechaReal').value=`${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  }
+}
+
+// ── Cambiar estado ──────────────────────────────────────────
+async function cambiarEstado(nuevoEstado){
+  if(!ID_ENVIO) return;
+  if(nuevoEstado===envioActual?.estado_envio) return;
+
+  const { error } = await sb.from('envio')
+    .update({ estado_envio: nuevoEstado })
+    .eq('id_envio', ID_ENVIO);
+  if(error){ showToast('Error: '+error.message,false); return; }
+
+  envioActual.estado_envio = nuevoEstado;
+  $('siEstado').textContent  = ESTADO_LABEL[nuevoEstado];
+
+  renderPipeline(nuevoEstado);
+
+  // Registrar en log local
+  updates.push({ estado:nuevoEstado, fecha: new Date().toISOString() });
+  renderLog();
+
+  showToast(`✓ Estado actualizado a "${ESTADO_LABEL[nuevoEstado]}"`);
+}
+
+// ── Confirmar fecha real de entrega ─────────────────────────
+async function guardarFechaReal(){
+  const fechaReal = $('f_fechaReal').value;
+  if(!fechaReal){ showToast('Selecciona la fecha de entrega.',false); return; }
+
+  const { error } = await sb.from('envio')
+    .update({ fecha_real: fechaReal })
+    .eq('id_envio', ID_ENVIO);
+  if(error){ showToast('Error: '+error.message,false); return; }
+
+  // Actualizar orden a ENTREGADO
+  await sb.from('orden')
+    .update({ estado: 'ENTREGADO' })
+    .eq('id_orden', envioActual.id_orden);
+
+  envioActual.fecha_real=fechaReal;
+  $('siReal').textContent=fmtDate(fechaReal);
+  showToast('✅ Entrega confirmada. Orden marcada como ENTREGADO.');
+}
+
+// ── Guardar datos editables ─────────────────────────────────
+async function saveEnvioData(){
+  const payload = {
+    numero_guia:    $('e_guia').value.trim().toUpperCase() || null,
+    transportista:  $('e_transportista').value.trim() || null,
+    fecha_estimada: $('e_estimada').value || null,
+    peso_kg:        parseFloat($('e_peso').value) || null,
+    observaciones:  $('e_obs').value.trim() || null
+  };
+  const { error } = await sb.from('envio').update(payload).eq('id_envio', ID_ENVIO);
+  if(error){ showToast('Error: '+error.message,false); return; }
+
+  $('siGuia').textContent    = payload.numero_guia    || '—';
+  $('siCarrier').textContent = payload.transportista  || '—';
+  $('siEstimada').textContent= fmtDate(payload.fecha_estimada);
+  $('siPeso').textContent    = payload.peso_kg ? payload.peso_kg+'kg' : '—';
+  showToast('✓ Datos del envío guardados');
+}
+
+// ── Log visual ──────────────────────────────────────────────
+function renderLog(){
+  $('logUpdates').innerHTML = updates.map(u=>`
+    <div class="log-entry">
+      <div class="log-dot green"></div>
+      <div>
+        <div>Estado actualizado a <strong>${ESTADO_LABEL[u.estado]}</strong></div>
+        <div class="lt">${new Date(u.fecha).toLocaleString('es-MX',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}</div>
+      </div>
+    </div>`).join('');
+}
+
+// ── Cargar envío ────────────────────────────────────────────
+async function loadEnvio(id){
+  if(!id) return;
+  ID_ENVIO = id;
+  loading(true);
+
+  const { data:envio, error } = await sb.from('envio')
+    .select(`
+      id_envio, id_orden, numero_guia, transportista, estado_envio,
+      fecha_estimada, fecha_real, peso_kg, observaciones,
+      direccion( calle, ciudad, estado, codigo_postal, pais )
+    `)
+    .eq('id_envio', id)
+    .single();
+
+  loading(false);
+  if(error||!envio){ showAlert('Envío no encontrado.'); return; }
+  envioActual = envio;
+
+  $('mainLayout').style.display='grid';
+
+  // Sidebar
+  $('siId').textContent      = envio.id_envio.substring(0,8).toUpperCase();
+  $('siOrden').textContent   = (envio.id_orden||'').substring(0,8).toUpperCase();
+  $('siGuia').textContent    = envio.numero_guia    || '—';
+  $('siCarrier').textContent = envio.transportista  || '—';
+  $('siEstado').textContent  = ESTADO_LABEL[envio.estado_envio] || envio.estado_envio;
+  $('siEstimada').textContent= fmtDate(envio.fecha_estimada);
+  $('siReal').textContent    = fmtDate(envio.fecha_real);
+  $('siPeso').textContent    = envio.peso_kg ? envio.peso_kg+'kg' : '—';
+  $('btnVerOrden').href      = `../modulo3/3.6_detalle_orden.html?id=${envio.id_orden}`;
+
+  if(envio.direccion){
+    const d=envio.direccion;
+    $('siDireccion').innerHTML=`${d.calle}<br>${d.ciudad}, ${d.estado} ${d.codigo_postal}`;
+  }
+
+  // Form
+  $('e_guia').value          = envio.numero_guia   || '';
+  $('e_transportista').value = envio.transportista || '';
+  $('e_estimada').value      = envio.fecha_estimada?.substring(0,10) || '';
+  $('e_peso').value          = envio.peso_kg || '';
+  $('e_obs').value           = envio.observaciones || '';
+
+  // Pipeline
+  renderPipeline(envio.estado_envio);
+
+  // Log inicial
+  $('logCreacion').textContent = 'Ahora mismo';
+}
+
+// ── Cargar lista de envíos para selector ────────────────────
+async function loadEnviosSelector(){
+  const { data } = await sb.from('envio')
+    .select('id_envio, numero_guia, transportista, estado_envio, id_orden')
+    .not('estado_envio', 'eq', 'ENTREGADO')
+    .order('id_envio', {ascending:false})
+    .limit(50);
+
+  const sel=$('envioSelect');
+  (data||[]).forEach(e=>{
+    const opt=document.createElement('option');
+    opt.value=e.id_envio;
+    opt.textContent=`${e.numero_guia||'S/N'} · ${e.transportista||'—'} · ${ESTADO_LABEL[e.estado_envio]}`;
+    sel.appendChild(opt);
+  });
+}
+
+// ── Init ────────────────────────────────────────────────────
+(async()=>{
+  const params=new URLSearchParams(location.search);
+  const idParam=params.get('id_envio');
+
+  if(idParam){
+    await loadEnvio(idParam);
+  } else {
+    $('envioSelector').style.display='block';
+    await loadEnviosSelector();
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StyleFlow — Detalle de Producto</title>
+  <link rel="stylesheet" href="../styles.css">
+  <style>
+    .detail-layout {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4rem;
+      align-items: start;
+    }
+    @media(max-width:860px){ .detail-layout{ grid-template-columns:1fr; gap:2rem; } }
+
+    /* Galería */
+    .gallery { position: sticky; top: 80px; }
+    .gallery-main {
+      width: 100%;
+      aspect-ratio: 3/4;
+      background: var(--bg-img);
+      overflow: hidden;
+      margin-bottom: 0.75rem;
+      border: 1px solid var(--border);
+    }
+    .gallery-main img { width:100%; height:100%; object-fit:cover; transition: opacity 0.3s; }
+    .gallery-thumbs {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+    .thumb {
+      width: 72px; height: 72px;
+      border: 2px solid var(--border);
+      cursor: pointer;
+      overflow: hidden;
+      transition: border-color 0.2s;
+    }
+    .thumb.active { border-color: var(--text); }
+    .thumb img { width:100%; height:100%; object-fit:cover; }
+
+    /* Info panel */
+    .product-detail-info { padding-top: 0.5rem; }
+    .detail-store {
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.15em;
+      color: var(--terra);
+      margin-bottom: 0.5rem;
+    }
+    .detail-title {
+      font-family: 'Playfair Display', serif;
+      font-size: 2rem;
+      font-weight: 600;
+      line-height: 1.2;
+      margin-bottom: 0.5rem;
+    }
+    .detail-rating {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.88rem;
+      color: var(--terra);
+      margin-bottom: 1.25rem;
+    }
+    .detail-rating span { color: var(--text-muted); }
+    .detail-price {
+      font-size: 2rem;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 1.5rem;
+    }
+    .detail-price .original {
+      font-size: 1.1rem;
+      color: var(--text-muted);
+      text-decoration: line-through;
+      margin-left: 0.5rem;
+      font-weight: 400;
+    }
+
+    /* Selector talla/color */
+    .variant-section { margin-bottom: 1.25rem; }
+    .variant-label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--text-muted);
+      margin-bottom: 0.5rem;
+      display: flex;
+      justify-content: space-between;
+    }
+    .variant-label .selected-val { color: var(--text); font-weight: 600; }
+    .variant-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+    }
+    .variant-chip {
+      min-width: 44px;
+      padding: 6px 12px;
+      border: 1.5px solid var(--border);
+      border-radius: 2px;
+      font-size: 0.82rem;
+      font-weight: 500;
+      background: var(--bg-card);
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.2s;
+      text-align: center;
+    }
+    .variant-chip:hover { border-color: var(--text); }
+    .variant-chip.active {
+      background: var(--text);
+      color: #fff;
+      border-color: var(--text);
+    }
+    .variant-chip.sin-stock {
+      opacity: 0.35;
+      pointer-events: none;
+      text-decoration: line-through;
+    }
+
+    /* Color dots */
+    .color-chip {
+      width: 32px; height: 32px;
+      border-radius: 50%;
+      border: 2.5px solid var(--border);
+      cursor: pointer;
+      transition: border-color 0.2s, transform 0.2s;
+      position: relative;
+    }
+    .color-chip:hover { transform: scale(1.1); }
+    .color-chip.active { border-color: var(--text); box-shadow: 0 0 0 3px rgba(12,48,27,0.15); }
+    .color-chip.sin-stock::after {
+      content: '';
+      position: absolute;
+      inset: 50% 0 auto;
+      height: 1.5px;
+      background: rgba(0,0,0,0.4);
+      transform: rotate(-45deg);
+      transform-origin: center;
+      width: 130%;
+      left: -15%;
+    }
+
+    /* Stock indicator */
+    .stock-info {
+      font-size: 0.82rem;
+      margin-bottom: 1.25rem;
+      padding: 0.5rem 0.75rem;
+      border-radius: 2px;
+      font-weight: 500;
+    }
+    .stock-ok      { background:rgba(45,106,79,0.1); color:var(--success); }
+    .stock-low     { background:rgba(196,110,67,0.12); color:var(--terra-dark); }
+    .stock-none    { background:rgba(155,34,38,0.08); color:var(--danger); }
+
+    /* CTA */
+    .cta-row { display:flex; gap:0.75rem; margin-bottom:1.5rem; }
+    .btn-add-cart {
+      flex: 1;
+      padding: 0.9rem;
+      font-size: 0.9rem;
+      background: var(--text);
+      color: #fff;
+      border: none;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .btn-add-cart:hover { background: var(--terra); }
+    .btn-wish {
+      width: 48px; height: 48px;
+      border: 1.5px solid var(--border);
+      background: var(--bg-card);
+      font-size: 1.2rem;
+      cursor: pointer;
+      transition: all 0.2s;
+      display:flex; align-items:center; justify-content:center;
+    }
+    .btn-wish:hover { border-color: var(--terra); color: var(--terra); }
+
+    /* Descripción */
+    .detail-desc {
+      font-size: 0.92rem;
+      color: var(--text-muted);
+      line-height: 1.7;
+      margin-bottom: 1.5rem;
+      padding-bottom: 1.5rem;
+      border-bottom: 1px solid var(--border-soft);
+    }
+
+    /* Atributos ISA */
+    .attrs-title {
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: var(--text-muted);
+      margin-bottom: 0.75rem;
+    }
+    .attrs-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.6rem 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+    .attr-item { font-size: 0.85rem; }
+    .attr-key  { color: var(--text-muted); font-size: 0.75rem; text-transform:uppercase; letter-spacing:0.08em; }
+    .attr-val  { font-weight: 500; margin-top:1px; }
+
+    /* Vendedor card */
+    .vendor-card {
+      background: var(--bg-soft);
+      border: 1px solid var(--border);
+      padding: 1rem 1.25rem;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+    .vendor-avatar {
+      width: 44px; height: 44px;
+      background: var(--bg-img);
+      border-radius: 50%;
+      display: flex; align-items:center; justify-content:center;
+      font-family:'Playfair Display',serif;
+      font-size: 1.2rem;
+      color: var(--text-muted);
+      flex-shrink:0;
+    }
+    .vendor-name { font-weight: 600; font-size: 0.92rem; }
+    .vendor-rating { font-size: 0.78rem; color: var(--terra); }
+
+    /* Breadcrumb */
+    .breadcrumb {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-bottom: 2rem;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+    .breadcrumb a { color: var(--text-muted); }
+    .breadcrumb a:hover { color: var(--text); }
+    .breadcrumb .sep { opacity: 0.4; }
+
+    /* Skeleton loader */
+    .skeleton {
+      background: linear-gradient(90deg, var(--bg-soft) 25%, var(--border-soft) 50%, var(--bg-soft) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.4s infinite;
+      border-radius: 2px;
+    }
+    @keyframes shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
+  </style>
+</head>
+<body>
+
+<nav class="navbar">
+  <a class="navbar-brand" href="2.1_catalogo.html">Style<span>Flow</span></a>
+  <ul class="navbar-links">
+    <li><a href="2.1_catalogo.html">Catálogo</a></li>
+    <li><a href="../modulo3/3.1_carrito.html">🛒 Carrito <span class="cart-badge-nav" style="background:var(--terra);color:#fff;border-radius:10px;padding:1px 7px;font-size:0.7rem;font-weight:700"></span></a></li>
+    <li><a href="favoritos.html">♡ Favoritos</a></li>
+  </ul>
+</nav>
+
+<div class="loading-overlay" id="loading"><div class="spinner"></div></div>
+
+<div class="container page-wrapper">
+
+  <!-- Breadcrumb -->
+  <div class="breadcrumb">
+    <a href="2.1_catalogo.html">Catálogo</a>
+    <span class="sep">›</span>
+    <span id="breadcrumbName">Cargando…</span>
+  </div>
+
+  <!-- Layout principal -->
+  <div class="detail-layout" id="detailLayout">
+
+    <!-- ── GALERÍA ──────────────────────────────────────── -->
+    <div class="gallery">
+      <div class="gallery-main">
+        <img id="mainImg" src="" alt="" style="display:none">
+        <div id="mainImgPlaceholder" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:var(--text-muted);font-family:'Playfair Display',serif;font-style:italic">
+          Sin imagen
+        </div>
+      </div>
+      <div class="gallery-thumbs" id="thumbsRow"></div>
+    </div>
+
+    <!-- ── INFO ─────────────────────────────────────────── -->
+    <div class="product-detail-info">
+      <div class="detail-store" id="storeName"></div>
+      <h1 class="detail-title" id="productName">Cargando…</h1>
+
+      <div class="detail-rating" id="ratingRow"></div>
+      <div class="detail-price" id="priceDisplay"></div>
+
+      <!-- Selector de TALLA -->
+      <div class="variant-section" id="sizeSection">
+        <div class="variant-label">
+          Talla <span class="selected-val" id="selectedSize">—</span>
+        </div>
+        <div class="variant-chips" id="sizeChips"></div>
+      </div>
+
+      <!-- Selector de COLOR -->
+      <div class="variant-section" id="colorSection">
+        <div class="variant-label">
+          Color <span class="selected-val" id="selectedColor">—</span>
+        </div>
+        <div class="variant-chips" id="colorChips"></div>
+      </div>
+
+      <!-- Stock -->
+      <div class="stock-info" id="stockInfo"></div>
+
+      <!-- CTA -->
+      <div class="cta-row">
+        <button class="btn-add-cart" id="btnAddCart" onclick="addToCart()">
+          Agregar al carrito
+        </button>
+        <button class="btn-wish" id="btnWish" title="Agregar a favoritos" onclick="toggleFavorito()">♡</button>
+      </div>
+
+      <!-- Descripción -->
+      <p class="detail-desc" id="productDesc"></p>
+
+      <!-- Atributos ISA -->
+      <div id="isaAttrsSection">
+        <div class="attrs-title" id="isaTitle"></div>
+        <div class="attrs-grid" id="isaAttrs"></div>
+      </div>
+
+      <!-- Vendedor -->
+      <div class="vendor-card" id="vendorCard">
+        <div class="vendor-avatar" id="vendorAvatar">🏪</div>
+        <div>
+          <div class="vendor-name" id="vendorName"></div>
+          <div class="vendor-rating" id="vendorRating"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../config.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const loading = s => $('loading').classList.toggle('show', s);
+
+// Obtener ID del producto de la URL
+const params = new URLSearchParams(location.search);
+const ID_PRODUCTO = params.get('id');
+
+// Estado de variantes seleccionadas
+let allSkus = [];
+let selectedTalla = null;
+let selectedColor = null;
+
+// ── Helpers ───────────────────────────────────────────────
+function formatPrice(n) {
+  return '$' + Number(n).toLocaleString('es-MX', { minimumFractionDigits: 2 });
+}
+
+function stars(n) {
+  const v = parseFloat(n) || 0;
+  return '★'.repeat(Math.round(v)) + '☆'.repeat(5 - Math.round(v));
+}
+
+// ── Galería ───────────────────────────────────────────────
+function setupGallery(images) {
+  if (!images || images.length === 0) return;
+
+  const sorted = [...images].sort((a, b) => a.orden - b.orden);
+  const mainImg = $('mainImg');
+  const placeholder = $('mainImgPlaceholder');
+
+  function setMain(url, alt) {
+    mainImg.src = url;
+    mainImg.alt = alt || '';
+    mainImg.style.display = 'block';
+    placeholder.style.display = 'none';
+  }
+
+  // Imagen principal
+  setMain(sorted[0].url, sorted[0].alt_texto);
+
+  // Thumbnails
+  const thumbsRow = $('thumbsRow');
+  thumbsRow.innerHTML = '';
+  sorted.forEach((img, i) => {
+    const div = document.createElement('div');
+    div.className = 'thumb' + (i === 0 ? ' active' : '');
+    div.innerHTML = `<img src="${img.url}" alt="${img.alt_texto || ''}">`;
+    div.addEventListener('click', () => {
+      document.querySelectorAll('.thumb').forEach(t => t.classList.remove('active'));
+      div.classList.add('active');
+      setMain(img.url, img.alt_texto);
+    });
+    thumbsRow.appendChild(div);
+  });
+}
+
+// ── Variantes ─────────────────────────────────────────────
+const COLOR_MAP = {
+  'Negro':  '#1a1a1a', 'Blanco': '#f5f5f0', 'Rojo':   '#c0392b',
+  'Azul':   '#2980b9', 'Verde':  '#27ae60', 'Beige':  '#d4b896',
+  'Gris':   '#95a5a6', 'Rosa':   '#e91e8c', 'Morado': '#8e44ad',
+  'Naranja':'#e67e22', 'Amarillo':'#f1c40f','Café':   '#795548'
+};
+
+function renderVariants() {
+  // ── TALLAS ─────────────────────────────────────────────
+  const tallas = [...new Set(allSkus.map(s => s.talla).filter(Boolean))];
+  const sizeSection = $('sizeSection');
+
+  if (tallas.length > 0) {
+    sizeSection.style.display = 'block';
+    $('sizeChips').innerHTML = tallas.map(t => {
+      const hasStock = allSkus.some(s => s.talla === t && s.stock_disponible > 0);
+      return `<button
+        class="variant-chip${!hasStock ? ' sin-stock' : ''}"
+        data-talla="${t}"
+        onclick="selectTalla('${t}')">
+        ${t}
+      </button>`;
+    }).join('');
+  } else {
+    sizeSection.style.display = 'none';
+  }
+
+  // ── COLORES ────────────────────────────────────────────
+  const colores = [...new Set(allSkus.map(s => s.color).filter(Boolean))];
+  const colorSection = $('colorSection');
+
+  if (colores.length > 0) {
+    colorSection.style.display = 'block';
+    $('colorChips').innerHTML = colores.map(c => {
+      const hex     = COLOR_MAP[c] || '#ccc';
+      const hasStock = allSkus.some(s => s.color === c && s.stock_disponible > 0);
+      return `<button
+        class="color-chip${!hasStock ? ' sin-stock' : ''}"
+        data-color="${c}"
+        title="${c}"
+        style="background:${hex}"
+        onclick="selectColor('${c}')">
+      </button>`;
+    }).join('');
+  } else {
+    colorSection.style.display = 'none';
+  }
+
+  updateStockInfo();
+}
+
+function selectTalla(t) {
+  selectedTalla = t;
+  $('selectedSize').textContent = t;
+  document.querySelectorAll('[data-talla]').forEach(el =>
+    el.classList.toggle('active', el.dataset.talla === t)
+  );
+  updateStockInfo();
+}
+
+function selectColor(c) {
+  selectedColor = c;
+  $('selectedColor').textContent = c;
+  document.querySelectorAll('[data-color]').forEach(el =>
+    el.classList.toggle('active', el.dataset.color === c)
+  );
+  updateStockInfo();
+}
+
+function getCurrentSku() {
+  if (!selectedTalla && !selectedColor) {
+    // Ninguno seleccionado: devolver el primer SKU con stock
+    return allSkus.find(s => s.stock_disponible > 0) || allSkus[0] || null;
+  }
+  // Buscar coincidencia exacta
+  let sku = allSkus.find(s =>
+    (!selectedTalla || s.talla === selectedTalla) &&
+    (!selectedColor || s.color === selectedColor)
+  );
+  // Si no hay coincidencia exacta, buscar solo por talla o solo por color
+  if (!sku && selectedTalla) sku = allSkus.find(s => s.talla === selectedTalla && s.stock_disponible > 0);
+  if (!sku && selectedColor) sku = allSkus.find(s => s.color === selectedColor && s.stock_disponible > 0);
+  // Último recurso: cualquier SKU con stock
+  if (!sku) sku = allSkus.find(s => s.stock_disponible > 0) || allSkus[0] || null;
+  return sku;
+}
+
+function updateStockInfo() {
+  const sku = getCurrentSku();
+  const el  = $('stockInfo');
+  const btn = $('btnAddCart');
+
+  if (!sku) {
+    // Sin SKUs en absoluto
+    const minP = allSkus.length ? Math.min(...allSkus.map(s => s.precio_variante)) : 0;
+    $('priceDisplay').textContent = allSkus.length ? 'Desde ' + formatPrice(minP) : '—';
+    el.className = 'stock-info stock-ok';
+    el.textContent = 'Selecciona talla y/o color para continuar';
+    btn.disabled = allSkus.length === 0;
+    return;
+  }
+
+  $('priceDisplay').textContent = formatPrice(sku.precio_variante);
+
+  if (sku.stock_disponible === 0) {
+    el.className = 'stock-info stock-none';
+    el.textContent = '✕ Sin existencias para esta combinación';
+    btn.disabled = true;
+  } else if (sku.stock_disponible <= 5) {
+    el.className = 'stock-info stock-low';
+    el.textContent = `⚠ Últimas ${sku.stock_disponible} unidades`;
+    btn.disabled = false;
+  } else {
+    el.className = 'stock-info stock-ok';
+    el.textContent = `✓ En stock (${sku.stock_disponible} disponibles)`;
+    btn.disabled = false;
+  }
+}
+
+// ── Atributos ISA ─────────────────────────────────────────
+function renderISA(tipo, data) {
+  if (!data) return;
+
+  const labels = {
+    ROPA: {
+      title: 'Características de la prenda',
+      fields: [
+        ['tipo_tela',          'Tipo de tela'],
+        ['genero',             'Género'],
+        ['temporada',          'Temporada'],
+        ['instruccion_lavado', 'Instrucción de lavado']
+      ]
+    },
+    CALZADO: {
+      title: 'Características del calzado',
+      fields: [
+        ['tipo_suela',         'Tipo de suela'],
+        ['altura_tacon_cm',    'Altura tacón (cm)'],
+        ['sistema_talla',      'Sistema de talla'],
+        ['material_exterior',  'Material exterior']
+      ]
+    },
+    ACCESORIO: {
+      title: 'Características del accesorio',
+      fields: [
+        ['tipo_accesorio', 'Tipo'],
+        ['material',       'Material'],
+        ['dimensiones_cm', 'Dimensiones']
+      ]
+    },
+    BELLEZA: {
+      title: 'Características del producto',
+      fields: [
+        ['tipo_belleza',    'Tipo'],
+        ['volumen_ml',      'Volumen (ml)'],
+        ['ingredientes',    'Ingredientes'],
+        ['fecha_caducidad', 'Caduca'],
+        ['apto_vegano',     'Apto vegano']
+      ]
+    }
+  };
+
+  const def = labels[tipo];
+  if (!def) return;
+
+  $('isaTitle').textContent = def.title;
+  $('isaAttrs').innerHTML = def.fields
+    .filter(([k]) => data[k] !== null && data[k] !== undefined)
+    .map(([k, label]) => {
+      let val = data[k];
+      if (typeof val === 'boolean') val = val ? 'Sí' : 'No';
+      if (k === 'fecha_caducidad') val = new Date(val).toLocaleDateString('es-MX');
+      return `<div class="attr-item">
+        <div class="attr-key">${label}</div>
+        <div class="attr-val">${val}</div>
+      </div>`;
+    }).join('');
+}
+
+// ── Add to cart ────────────────────────────────────────────
+function addToCart() {
+  const sku = getCurrentSku();
+  if (!sku) {
+    alert('No hay variantes disponibles para este producto.');
+    return;
+  }
+
+  // Imagen principal
+  const mainImg = $('mainImg');
+  const imgUrl  = (mainImg && mainImg.src && !mainImg.src.includes('undefined')) ? mainImg.src : null;
+  const tienda  = ($('storeName') || {}).textContent || '';
+
+  let cart = [];
+  try { cart = JSON.parse(localStorage.getItem('sf_cart') || '[]'); } catch(e) { cart = []; }
+
+  // Buscar si ya existe el mismo SKU en el carrito
+  const existing = cart.find(i => i.id_sku === sku.id_sku);
+  if (existing) {
+    existing.cantidad = Math.min(existing.cantidad + 1, sku.stock_disponible || 999);
+  } else {
+    cart.push({
+      id_sku:      sku.id_sku,
+      id_producto: ID_PRODUCTO,
+      nombre:      ($('productName') || {}).textContent || 'Producto',
+      tienda,
+      talla:       sku.talla || selectedTalla || '',
+      color:       sku.color || selectedColor || '',
+      precio:      sku.precio_variante,
+      stock:       sku.stock_disponible || 0,
+      cantidad:    1,
+      imgUrl
+    });
+  }
+
+  localStorage.setItem('sf_cart', JSON.stringify(cart));
+
+  // Feedback visual
+  const btn = $('btnAddCart');
+  const total = cart.reduce((s,i) => s + i.cantidad, 0);
+  btn.textContent = '✓ Agregado al carrito (' + total + ')';
+  btn.style.background = 'var(--success)';
+  btn.disabled = false;
+  updateCartBadge();
+  setTimeout(() => {
+    btn.textContent = 'Agregar al carrito';
+    btn.style.background = '';
+  }, 2200);
+}
+
+// ── Favoritos (localStorage) ────────────────────────────────
+function toggleFavorito() {
+  const favs = JSON.parse(localStorage.getItem('sf_favs') || '[]');
+  const idx  = favs.findIndex(f => f.id === ID_PRODUCTO);
+  const btn  = $('btnWish');
+
+  if (idx > -1) {
+    favs.splice(idx, 1);
+    btn.textContent = '♡';
+    btn.title = 'Agregar a favoritos';
+    btn.style.color = '';
+  } else {
+    const mainImg = $('mainImg');
+    favs.push({
+      id:      ID_PRODUCTO,
+      nombre:  $('productName').textContent,
+      tienda:  $('storeName')?.textContent || '',
+      precio:  $('priceDisplay').textContent,
+      imgUrl:  mainImg?.src || null
+    });
+    btn.textContent = '♥';
+    btn.title = 'Quitar de favoritos';
+    btn.style.color = 'var(--terra)';
+  }
+  localStorage.setItem('sf_favs', JSON.stringify(favs));
+}
+
+function checkFavorito() {
+  const favs = JSON.parse(localStorage.getItem('sf_favs') || '[]');
+  const btn  = $('btnWish');
+  if (!btn) return;
+  if (favs.find(f => f.id === ID_PRODUCTO)) {
+    btn.textContent = '♥';
+    btn.title = 'Quitar de favoritos';
+    btn.style.color = 'var(--terra)';
+  }
+}
+
+function updateCartBadge() {
+  const cart  = JSON.parse(localStorage.getItem('sf_cart') || '[]');
+  const total = cart.reduce((s,i)=>s+i.cantidad, 0);
+  const badge = document.querySelector('.cart-badge-nav');
+  if (badge) badge.textContent = total || '';
+}
+
+// ── Cargar todo el producto ────────────────────────────────
+async function loadProducto() {
+  if (!ID_PRODUCTO) {
+    $('productName').textContent = 'Producto no encontrado';
+    return;
+  }
+
+  loading(true);
+
+  // Query principal
+  const { data: p, error } = await sb
+    .from('producto')
+    .select(`
+      id_producto, nombre, descripcion, precio_base, tipo_producto, fecha_publicacion,
+      categoria ( nombre ),
+      imagen_producto ( url, orden, alt_texto ),
+      sku_variante ( id_sku, talla, color, stock_disponible, precio_variante ),
+      vendedor (
+        nombre_tienda, calificacion_promedio,
+        usuario ( nombre )
+      ),
+      ropa ( tipo_tela, genero, temporada, instruccion_lavado ),
+      calzado ( tipo_suela, altura_tacon_cm, sistema_talla, material_exterior ),
+      accesorio ( tipo_accesorio, material, dimensiones_cm ),
+      belleza ( tipo_belleza, volumen_ml, ingredientes, fecha_caducidad, apto_vegano )
+    `)
+    .eq('id_producto', ID_PRODUCTO)
+    .single();
+
+  loading(false);
+
+  if (error || !p) {
+    $('productName').textContent = 'Producto no encontrado';
+    console.error(error);
+    return;
+  }
+
+  // ── Breadcrumb ──────────────────────────────────────────
+  document.title = `StyleFlow — ${p.nombre}`;
+  $('breadcrumbName').textContent = p.nombre;
+
+  // ── Galería ─────────────────────────────────────────────
+  setupGallery(p.imagen_producto);
+
+  // ── Info básica ─────────────────────────────────────────
+  $('storeName').textContent   = p.vendedor?.nombre_tienda || '';
+  $('productName').textContent = p.nombre;
+  $('productDesc').textContent = p.descripcion || 'Sin descripción disponible.';
+
+  // Rating
+  const rating = parseFloat(p.vendedor?.calificacion_promedio || 0);
+  $('ratingRow').innerHTML = rating > 0
+    ? `<span style="font-size:1rem">${stars(rating)}</span>
+       <span style="color:var(--text)">${rating.toFixed(1)}</span>
+       <span>· ${p.vendedor?.nombre_tienda}</span>`
+    : `<span style="color:var(--text-muted);font-size:0.82rem">Sin calificaciones aún</span>`;
+
+  // ── SKUs y variantes ────────────────────────────────────
+  allSkus = p.sku_variante || [];
+  renderVariants();
+
+  // ── Atributos ISA ───────────────────────────────────────
+  const isaData = {
+    ROPA:      p.ropa?.[0]      || p.ropa,
+    CALZADO:   p.calzado?.[0]   || p.calzado,
+    ACCESORIO: p.accesorio?.[0] || p.accesorio,
+    BELLEZA:   p.belleza?.[0]   || p.belleza
+  }[p.tipo_producto];
+
+  renderISA(p.tipo_producto, isaData);
+
+  // ── Vendedor ─────────────────────────────────────────────
+  $('vendorName').textContent   = p.vendedor?.nombre_tienda || '—';
+  $('vendorRating').innerHTML   = `${stars(rating)} ${rating.toFixed(1)} / 5.0`;
+  $('vendorAvatar').textContent = (p.vendedor?.nombre_tienda || 'T').charAt(0).toUpperCase();
+}
+
+loadProducto().then(() => { checkFavorito(); updateCartBadge(); });
+</script>
+
+<script>
+(function(){
+  var cart=JSON.parse(localStorage.getItem('sf_cart')||'[]');
+  var total=cart.reduce(function(s,i){return s+i.cantidad;},0);
+  document.querySelectorAll('.cart-badge-nav').forEach(function(b){b.textContent=total||'';});
+})();
+</script>
+</body>
+</html>

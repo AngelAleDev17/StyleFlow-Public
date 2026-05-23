@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StyleFlow — Solicitar Devolución</title>
+  <link rel="stylesheet" href="../styles.css">
+  <style>
+    .dev-layout { display:grid; grid-template-columns:1fr 300px; gap:2rem; align-items:start; }
+    @media(max-width:820px){ .dev-layout{ grid-template-columns:1fr; } }
+    .form-card { background:var(--bg-card); border:1px solid var(--border); padding:1.75rem; margin-bottom:1rem; }
+    .form-card-title { font-family:'Playfair Display',serif; font-size:1.1rem; font-weight:600; margin-bottom:1.25rem; padding-bottom:0.75rem; border-bottom:1px solid var(--border-soft); }
+
+    .sku-select-card { border:2px solid var(--border); padding:1rem; cursor:pointer; transition:border-color 0.2s; background:var(--bg-card); margin-bottom:0.6rem; display:flex; align-items:center; gap:0.85rem; }
+    .sku-select-card:hover { border-color:var(--text-muted); }
+    .sku-select-card.selected { border-color:var(--text); }
+    .sku-select-card input[type=radio]{ display:none; }
+    .sku-radio { width:18px; height:18px; border-radius:50%; border:2px solid var(--border); flex-shrink:0; transition:all 0.2s; }
+    .sku-select-card.selected .sku-radio { background:var(--text); border-color:var(--text); }
+    .sku-img { width:52px; height:64px; object-fit:cover; border:1px solid var(--border); flex-shrink:0; }
+    .sku-ph  { width:52px; height:64px; background:var(--bg-img); border:1px solid var(--border); display:flex; align-items:center; justify-content:center; font-size:1.2rem; flex-shrink:0; }
+    .sku-info { flex:1; }
+    .sku-name { font-weight:600; font-size:0.88rem; margin-bottom:0.2rem; }
+    .sku-vars { font-size:0.75rem; color:var(--text-muted); }
+    .sku-qty  { font-size:0.78rem; color:var(--text-muted); }
+
+    .motivo-grid { display:grid; grid-template-columns:1fr 1fr; gap:0.5rem; margin-bottom:0.75rem; }
+    @media(max-width:500px){ .motivo-grid{ grid-template-columns:1fr; } }
+    .motivo-chip { border:1.5px solid var(--border); padding:0.6rem 0.75rem; cursor:pointer; transition:all 0.2s; background:var(--bg-card); font-size:0.82rem; font-weight:500; text-align:center; }
+    .motivo-chip:hover { border-color:var(--text-muted); }
+    .motivo-chip.selected { background:var(--text); color:#fff; border-color:var(--text); }
+
+    .sidebar { background:var(--bg-card); border:1px solid var(--border); padding:1.5rem; position:sticky; top:80px; }
+    .sb-title { font-family:'Playfair Display',serif; font-size:1rem; font-weight:600; margin-bottom:0.85rem; padding-bottom:0.6rem; border-bottom:1px solid var(--border-soft); }
+    .sb-row { display:flex; justify-content:space-between; font-size:0.82rem; margin-bottom:0.45rem; color:var(--text-muted); }
+    .sb-row .v { font-weight:600; color:var(--text); }
+
+    .success-box { background:rgba(45,106,79,0.06); border:1px solid rgba(45,106,79,0.2); padding:2.5rem; text-align:center; display:none; }
+    .success-box.show { display:block; }
+    .success-box h3 { font-family:'Playfair Display',serif; font-size:1.4rem; margin-bottom:0.5rem; }
+  </style>
+</head>
+<body>
+<nav class="navbar">
+  <a class="navbar-brand" href="../modulo2/2.1_catalogo.html">Style<span>Flow</span></a>
+  <ul class="navbar-links">
+    <li><a href="../modulo3/3.5_mis_ordenes.html">Mis órdenes</a></li>
+    <li><a href="6.4_mis_devoluciones.html">Mis devoluciones</a></li>
+  </ul>
+</nav>
+<div class="loading-overlay" id="loading"><div class="spinner"></div></div>
+<div class="container page-wrapper">
+  <div class="page-header">
+    <div class="eyebrow">Módulo 6 · Interfaz 6.1</div>
+    <h1>Solicitar Devolución</h1>
+    <p>Solo disponible para órdenes entregadas</p>
+  </div>
+  <div class="alert" id="alertMsg"></div>
+
+  <div class="success-box" id="successBox">
+    <div style="font-size:3rem;margin-bottom:0.75rem">↩</div>
+    <h3>Devolución solicitada</h3>
+    <p class="text-muted text-small">El vendedor revisará tu solicitud en los próximos días hábiles.</p>
+    <div style="display:flex;gap:0.75rem;justify-content:center;margin-top:1.25rem;flex-wrap:wrap">
+      <a href="6.4_mis_devoluciones.html" class="btn btn-primary">Ver mis devoluciones</a>
+      <a href="../modulo3/3.5_mis_ordenes.html" class="btn btn-outline">Mis órdenes</a>
+    </div>
+  </div>
+
+  <div id="mainContent">
+    <!-- Selector de orden si no viene por URL -->
+    <div id="ordenSelectorWrap" style="display:none;margin-bottom:1.5rem">
+      <label class="form-label">Seleccionar orden entregada</label>
+      <select class="form-control" id="ordenSelect" onchange="onOrdenChange()" style="max-width:480px">
+        <option value="">— Elige una orden —</option>
+      </select>
+    </div>
+
+    <div class="dev-layout">
+      <div>
+        <div class="form-card">
+          <div class="form-card-title">¿Qué producto quieres devolver?</div>
+          <div id="skuList"><p class="text-muted text-small">Selecciona una orden para ver los productos.</p></div>
+        </div>
+        <div class="form-card">
+          <div class="form-card-title">Motivo de devolución</div>
+          <div class="motivo-grid">
+            <div class="motivo-chip" onclick="selMotivo(this,'DEFECTUOSO')">Defectuoso</div>
+            <div class="motivo-chip" onclick="selMotivo(this,'NO_CORRESPONDE')">No corresponde</div>
+            <div class="motivo-chip" onclick="selMotivo(this,'DAÑADO')">Dañado en envío</div>
+            <div class="motivo-chip" onclick="selMotivo(this,'ARREPENTIMIENTO')">Arrepentimiento</div>
+            <div class="motivo-chip" onclick="selMotivo(this,'OTRO')" style="grid-column:1/-1">Otro motivo</div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Descripción adicional <span class="text-muted text-small">(opcional)</span></label>
+            <textarea id="f_desc" class="form-control" rows="3" placeholder="Describe el problema con el producto…"></textarea>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Cantidad a devolver</label>
+            <input type="number" id="f_cantidad" class="form-control" min="1" value="1" style="max-width:120px">
+          </div>
+          <button class="btn btn-terra btn-lg" style="width:100%;justify-content:center" onclick="enviarSolicitud()">
+            Enviar solicitud
+          </button>
+        </div>
+      </div>
+
+      <div class="sidebar">
+        <div class="sb-title">Información de la orden</div>
+        <div id="sidebarContent"><p class="text-small text-muted">Sin orden seleccionada.</p></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../config.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const loading = s => $('loading').classList.toggle('show', s);
+const fmt = n => '$' + Number(n).toLocaleString('es-MX',{minimumFractionDigits:2});
+
+let ID_COMPRADOR = null;
+let ID_ORDEN     = null;
+let selectedSku  = null;
+let motivo       = null;
+let ordenItems   = [];
+
+function showAlert(msg,type='danger'){ const el=$('alertMsg'); el.className=`alert alert-${type} show`; el.textContent=msg; setTimeout(()=>el.classList.remove('show'),5000); }
+
+async function getComprador(){
+  const { data:{user} } = await sb.auth.getUser();
+  if(user){ const { data } = await sb.from('usuario').select('id_usuario').eq('auth_id',user.id).single(); return data?.id_usuario; }
+  const { data } = await sb.from('comprador').select('id_usuario').limit(1).single();
+  return data?.id_usuario;
+}
+
+function selMotivo(el, m){
+  document.querySelectorAll('.motivo-chip').forEach(c=>c.classList.remove('selected'));
+  el.classList.add('selected'); motivo=m;
+}
+
+async function loadOrdenesEntregadas(){
+  const { data } = await sb.from('orden').select('id_orden,total_final,fecha_creacion').eq('id_comprador',ID_COMPRADOR).eq('estado','ENTREGADO').order('fecha_creacion',{ascending:false});
+  const sel=$('ordenSelect');
+  (data||[]).forEach(o=>{
+    const opt=document.createElement('option'); opt.value=o.id_orden;
+    opt.textContent=`# ${o.id_orden.substring(0,8).toUpperCase()} — ${new Date(o.fecha_creacion).toLocaleDateString('es-MX',{day:'2-digit',month:'short'})} — ${fmt(o.total_final)}`;
+    sel.appendChild(opt);
+  });
+  if((data||[]).length===0) showAlert('No tienes órdenes entregadas para devolver.','info');
+}
+
+async function onOrdenChange(){ ID_ORDEN=$('ordenSelect').value; if(ID_ORDEN) await loadOrdenItems(ID_ORDEN); }
+
+async function loadOrdenItems(id){
+  loading(true);
+  const { data:orden } = await sb.from('orden').select('id_orden,total_final,fecha_creacion,subtotal,costo_envio,detalle_orden(id_detalle,cantidad,precio_unitario,subtotal,id_sku,sku_variante(talla,color,producto(nombre,imagen_producto(url,orden))))').eq('id_orden',id).single();
+  loading(false);
+  if(!orden) return;
+  ordenItems = orden.detalle_orden||[];
+
+  // Sidebar
+  $('sidebarContent').innerHTML=`
+    <div class="sb-row"><span>ID</span><span class="v" style="font-family:monospace;font-size:0.72rem">${orden.id_orden.substring(0,8).toUpperCase()}</span></div>
+    <div class="sb-row"><span>Fecha</span><span class="v">${new Date(orden.fecha_creacion).toLocaleDateString('es-MX',{day:'2-digit',month:'long',year:'numeric'})}</span></div>
+    <div class="sb-row"><span>Total</span><span class="v">${fmt(orden.total_final)}</span></div>
+    <div class="sb-row"><span>Artículos</span><span class="v">${ordenItems.reduce((s,d)=>s+d.cantidad,0)}</span></div>`;
+
+  // SKUs
+  $('skuList').innerHTML = ordenItems.map(d=>{
+    const imgs=(d.sku_variante?.producto?.imagen_producto||[]).sort((a,b)=>a.orden-b.orden);
+    const url=imgs[0]?.url; const nom=d.sku_variante?.producto?.nombre||'—';
+    const vars=[d.sku_variante?.talla&&`T:${d.sku_variante.talla}`,d.sku_variante?.color&&`C:${d.sku_variante.color}`].filter(Boolean).join(' ');
+    return `<div class="sku-select-card" id="skuc_${d.id_sku}" onclick="selSku('${d.id_sku}',${d.cantidad})">
+      <div class="sku-radio"></div>
+      ${url?`<img class="sku-img" src="${url}" alt="" onerror="this.src=\'https://picsum.photos/seed/fallback/640/640\';this.onerror=null">`:`<div class="sku-ph">🌿</div>`}
+      <div class="sku-info">
+        <div class="sku-name">${nom}</div>
+        <div class="sku-vars">${vars}</div>
+        <div class="sku-qty">Cantidad comprada: ${d.cantidad}</div>
+      </div>
+      <div style="font-weight:700;font-size:0.9rem">${fmt(d.subtotal)}</div>
+    </div>`;
+  }).join('');
+}
+
+function selSku(idSku, maxCant){
+  selectedSku=idSku;
+  document.querySelectorAll('.sku-select-card').forEach(c=>c.classList.remove('selected'));
+  $(`skuc_${idSku}`)?.classList.add('selected');
+  $('f_cantidad').max=maxCant; $('f_cantidad').value=1;
+}
+
+async function enviarSolicitud(){
+  if(!ID_ORDEN)    { showAlert('Selecciona una orden.'); return; }
+  if(!selectedSku) { showAlert('Selecciona un producto a devolver.'); return; }
+  if(!motivo)      { showAlert('Selecciona el motivo de devolución.'); return; }
+  const cantidad=parseInt($('f_cantidad').value)||1;
+  loading(true);
+  const { error } = await sb.from('devolucion').insert({
+    id_orden:ID_ORDEN, id_sku:selectedSku, id_comprador:ID_COMPRADOR,
+    motivo, descripcion:$('f_desc').value.trim()||null,
+    estado:'SOLICITADO', cantidad
+  });
+  loading(false);
+  if(error){ showAlert('Error: '+error.message); return; }
+  $('mainContent').style.display='none';
+  $('successBox').classList.add('show');
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+(async()=>{
+  loading(true);
+  ID_COMPRADOR = await getComprador();
+  const params = new URLSearchParams(location.search);
+  ID_ORDEN = params.get('id_orden');
+  if(ID_ORDEN){ await loadOrdenItems(ID_ORDEN); }
+  else { $('ordenSelectorWrap').style.display='block'; await loadOrdenesEntregadas(); }
+  loading(false);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StyleFlow — Mis Órdenes</title>
+  <link rel="stylesheet" href="../styles.css">
+  <style>
+    /* Filtros */
+    .filter-bar {
+      display:flex; gap:0.75rem; align-items:center;
+      flex-wrap:wrap; margin-bottom:1.5rem;
+    }
+    .filter-bar .search-wrap { position:relative; flex:1; min-width:180px; }
+    .filter-bar .search-wrap input {
+      width:100%; background:var(--bg-card);
+      border:1.5px solid var(--border); border-radius:2px;
+      padding:0.55rem 0.9rem 0.55rem 2.1rem;
+      font-size:0.88rem; color:var(--text);
+    }
+    .filter-bar .search-wrap input:focus { border-color:var(--text); outline:none; }
+    .search-icon-sm {
+      position:absolute; left:0.65rem; top:50%; transform:translateY(-50%);
+      color:var(--text-muted); font-size:0.85rem; pointer-events:none;
+    }
+
+    /* Tarjeta de orden */
+    .order-card {
+      background:var(--bg-card); border:1px solid var(--border);
+      margin-bottom:0.85rem; transition:box-shadow 0.2s;
+    }
+    .order-card:hover { box-shadow:var(--shadow); }
+
+    .order-header {
+      display:flex; justify-content:space-between; align-items:center;
+      padding:1rem 1.25rem; border-bottom:1px solid var(--border-soft);
+      flex-wrap:wrap; gap:0.5rem;
+    }
+    .order-id   { font-size:0.75rem; color:var(--text-muted); font-family:monospace; }
+    .order-date { font-size:0.78rem; color:var(--text-muted); }
+
+    .order-body {
+      padding:1rem 1.25rem;
+      display:flex; gap:1.25rem; align-items:center;
+    }
+
+    /* Thumbnails de productos */
+    .order-thumbs { display:flex; gap:4px; flex-shrink:0; }
+    .order-thumb {
+      width:50px; height:60px; object-fit:cover;
+      border:1px solid var(--border);
+    }
+    .order-thumb-ph {
+      width:50px; height:60px; background:var(--bg-img);
+      border:1px solid var(--border);
+      display:flex; align-items:center; justify-content:center;
+      font-size:1.1rem;
+    }
+    .order-thumb-more {
+      width:50px; height:60px; background:var(--bg-soft);
+      border:1px solid var(--border);
+      display:flex; align-items:center; justify-content:center;
+      font-size:0.72rem; font-weight:600; color:var(--text-muted);
+    }
+
+    .order-info { flex:1; }
+    .order-items-summary { font-size:0.85rem; font-weight:500; margin-bottom:0.2rem; }
+    .order-items-detail  { font-size:0.78rem; color:var(--text-muted); }
+
+    .order-footer {
+      display:flex; justify-content:space-between; align-items:center;
+      padding:0.75rem 1.25rem; background:var(--bg-soft);
+      border-top:1px solid var(--border-soft);
+    }
+    .order-total { font-weight:700; font-size:1rem; }
+    .order-total span { color:var(--text-muted); font-weight:400; font-size:0.8rem; margin-right:0.25rem; }
+
+    /* Status badges */
+    .status-PENDIENTE       { background:rgba(196,110,67,0.12); color:var(--terra-dark); }
+    .status-CONFIRMADO      { background:rgba(12,48,27,0.08);   color:var(--text); }
+    .status-EN_PREPARACION  { background:rgba(41,130,189,0.1);  color:#1a6a9a; }
+    .status-ENTREGADO       { background:rgba(45,106,79,0.12);  color:var(--success); }
+    .status-CANCELADO       { background:rgba(155,34,38,0.08);  color:var(--danger); }
+
+    /* Stats rápidas */
+    .quick-stats {
+      display:grid; grid-template-columns:repeat(4,1fr); gap:0.75rem;
+      margin-bottom:1.5rem;
+    }
+    @media(max-width:700px){ .quick-stats{ grid-template-columns:1fr 1fr; } }
+    .qs-card {
+      background:var(--bg-card); border:1px solid var(--border);
+      padding:0.9rem 1rem; text-align:center;
+      cursor:pointer; transition:border-color 0.2s;
+    }
+    .qs-card:hover, .qs-card.active { border-color:var(--text); }
+    .qs-card.active { background:var(--text); color:#fff; }
+    .qs-card.active .qs-label { color:rgba(255,255,255,0.7); }
+    .qs-num   { font-family:'Playfair Display',serif; font-size:1.5rem; font-weight:600; }
+    .qs-label { font-size:0.68rem; font-weight:600; text-transform:uppercase; letter-spacing:0.1em; color:var(--text-muted); }
+  </style>
+</head>
+<body>
+
+<nav class="navbar">
+  <a class="navbar-brand" href="../modulo2/2.1_catalogo.html">Style<span>Flow</span></a>
+  <ul class="navbar-links">
+    <li><a href="../modulo2/2.1_catalogo.html">Catálogo</a></li>
+    <li><a href="3.1_carrito.html">🛒 Carrito</a></li>
+    <li><a href="3.5_mis_ordenes.html" class="active">Mis órdenes</a></li>
+  </ul>
+</nav>
+
+<div class="loading-overlay" id="loading"><div class="spinner"></div></div>
+
+<div class="container page-wrapper">
+
+  <div class="page-header">
+    <div class="eyebrow">Módulo 3 · Interfaz 3.5</div>
+    <h1>Mis Órdenes</h1>
+    <p>Historial completo de tus compras en StyleFlow</p>
+  </div>
+
+  <!-- Estadísticas rápidas -->
+  <div class="quick-stats">
+    <div class="qs-card" onclick="filtrarEstado('')" id="qs_todos">
+      <div class="qs-num" id="qs_totalNum">—</div>
+      <div class="qs-label">Total</div>
+    </div>
+    <div class="qs-card" onclick="filtrarEstado('PENDIENTE')" id="qs_pendiente">
+      <div class="qs-num" id="qs_pendienteNum" style="color:var(--terra)">—</div>
+      <div class="qs-label">Pendientes</div>
+    </div>
+    <div class="qs-card" onclick="filtrarEstado('ENTREGADO')" id="qs_entregado">
+      <div class="qs-num" id="qs_entregadoNum" style="color:var(--success)">—</div>
+      <div class="qs-label">Entregadas</div>
+    </div>
+    <div class="qs-card" onclick="filtrarEstado('CANCELADO')" id="qs_cancelado">
+      <div class="qs-num" id="qs_canceladoNum" style="color:var(--danger)">—</div>
+      <div class="qs-label">Canceladas</div>
+    </div>
+  </div>
+
+  <!-- Barra de filtros -->
+  <div class="filter-bar">
+    <div class="search-wrap">
+      <span class="search-icon-sm">🔍</span>
+      <input type="text" id="searchInput" placeholder="Buscar por ID de orden…">
+    </div>
+    <select class="form-control" id="estadoSelect" style="width:auto">
+      <option value="">Todos los estados</option>
+      <option value="PENDIENTE">Pendiente</option>
+      <option value="CONFIRMADO">Confirmado</option>
+      <option value="EN_PREPARACION">En preparación</option>
+      <option value="ENTREGADO">Entregado</option>
+      <option value="CANCELADO">Cancelado</option>
+    </select>
+    <input type="date" id="fechaDesde" class="form-control" style="width:auto" title="Desde">
+    <input type="date" id="fechaHasta" class="form-control" style="width:auto" title="Hasta">
+  </div>
+
+  <!-- Lista de órdenes -->
+  <div id="orderList"></div>
+
+  <!-- Empty state -->
+  <div class="empty-state" id="emptyState" style="display:none">
+    <div class="empty-icon">📦</div>
+    <h3>Sin órdenes</h3>
+    <p>No encontramos órdenes con esos filtros.</p>
+    <a href="../modulo2/2.1_catalogo.html" class="btn btn-terra">Ir al catálogo</a>
+  </div>
+
+  <!-- Paginación -->
+  <div class="pagination" id="pagination"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../config.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const loading = s => $('loading').classList.toggle('show', s);
+const fmt = n => '$' + Number(n).toLocaleString('es-MX',{minimumFractionDigits:2});
+
+let ID_COMPRADOR = null;
+let allOrders    = [];
+const PAGE_SIZE  = 8;
+let currentPage  = 1;
+let estadoFilter = '';
+let searchFilter = '';
+let fechaDesde   = '';
+let fechaHasta   = '';
+
+const ESTADO_LABEL = {
+  PENDIENTE:'Pendiente', CONFIRMADO:'Confirmado',
+  EN_PREPARACION:'En preparación', ENTREGADO:'Entregado', CANCELADO:'Cancelado'
+};
+
+async function getComprador(){
+  const { data:{user} } = await sb.auth.getUser();
+  if(user){
+    const { data } = await sb.from('usuario').select('id_usuario').eq('auth_id',user.id).single();
+    return data?.id_usuario;
+  }
+  const { data } = await sb.from('comprador').select('id_usuario').limit(1).single();
+  return data?.id_usuario;
+}
+
+async function loadOrders(){
+  if(!ID_COMPRADOR) return;
+  loading(true);
+
+  const { data, error } = await sb.from('orden')
+    .select(`
+      id_orden, fecha_creacion, estado, subtotal, total_final,
+      detalle_orden (
+        cantidad, id_sku,
+        sku_variante (
+          talla, color,
+          producto ( nombre, imagen_producto(url,orden) )
+        )
+      )
+    `)
+    .eq('id_comprador', ID_COMPRADOR)
+    .order('fecha_creacion', {ascending:false});
+
+  loading(false);
+  if(error){ console.error(error); return; }
+
+  allOrders = data || [];
+  updateStats();
+  renderOrders();
+}
+
+function updateStats(){
+  const counts = { total:allOrders.length, PENDIENTE:0, ENTREGADO:0, CANCELADO:0 };
+  allOrders.forEach(o=>{
+    if(counts[o.estado]!==undefined) counts[o.estado]++;
+  });
+  $('qs_totalNum').textContent      = counts.total;
+  $('qs_pendienteNum').textContent  = counts.PENDIENTE;
+  $('qs_entregadoNum').textContent  = counts.ENTREGADO;
+  $('qs_canceladoNum').textContent  = counts.CANCELADO;
+}
+
+function filteredOrders(){
+  return allOrders.filter(o=>{
+    if(estadoFilter && o.estado!==estadoFilter) return false;
+    if(searchFilter && !o.id_orden.toLowerCase().includes(searchFilter)) return false;
+    if(fechaDesde && new Date(o.fecha_creacion)<new Date(fechaDesde)) return false;
+    if(fechaHasta && new Date(o.fecha_creacion)>new Date(fechaHasta+'T23:59:59')) return false;
+    return true;
+  });
+}
+
+function renderOrders(){
+  const data  = filteredOrders();
+  const list  = $('orderList');
+
+  if(data.length===0){
+    list.innerHTML='';
+    $('emptyState').style.display='block';
+    $('pagination').innerHTML='';
+    return;
+  }
+  $('emptyState').style.display='none';
+
+  const start  = (currentPage-1)*PAGE_SIZE;
+  const paged  = data.slice(start, start+PAGE_SIZE);
+
+  list.innerHTML = paged.map(orden=>{
+    const detalles  = orden.detalle_orden || [];
+    const totalItems= detalles.reduce((s,d)=>s+d.cantidad,0);
+    const fecha     = new Date(orden.fecha_creacion).toLocaleDateString('es-MX',{day:'2-digit',month:'short',year:'numeric'});
+
+    // Thumbnails — máx 3
+    const thumbs = detalles.slice(0,3).map(d=>{
+      const imgs = (d.sku_variante?.producto?.imagen_producto||[]).sort((a,b)=>a.orden-b.orden);
+      const url  = imgs[0]?.url;
+      return url
+        ? `<img class="order-thumb" src="${url}" alt="" onerror="this.style.display='none'" onerror="this.src=\'https://picsum.photos/seed/fallback/640/640\';this.onerror=null">`
+        : `<div class="order-thumb-ph">🌿</div>`;
+    }).join('');
+    const extra = detalles.length > 3
+      ? `<div class="order-thumb-more">+${detalles.length-3}</div>` : '';
+
+    // Nombres de productos
+    const nombres = detalles.slice(0,2).map(d=>d.sku_variante?.producto?.nombre||'Producto').join(', ');
+    const masNombres = detalles.length>2 ? ` y ${detalles.length-2} más` : '';
+
+    return `
+      <div class="order-card">
+        <div class="order-header">
+          <div>
+            <div class="order-id"># ${orden.id_orden.substring(0,8).toUpperCase()}</div>
+            <div class="order-date">${fecha}</div>
+          </div>
+          <span class="badge status-${orden.estado}">${ESTADO_LABEL[orden.estado]||orden.estado}</span>
+        </div>
+        <div class="order-body">
+          <div class="order-thumbs">${thumbs}${extra}</div>
+          <div class="order-info">
+            <div class="order-items-summary">${totalItems} artículo${totalItems!==1?'s':''}</div>
+            <div class="order-items-detail">${nombres}${masNombres}</div>
+          </div>
+        </div>
+        <div class="order-footer">
+          <div class="order-total"><span>Total:</span> ${fmt(orden.total_final)}</div>
+          <a href="3.6_detalle_orden.html?id=${orden.id_orden}" class="btn btn-outline btn-sm">
+            Ver detalle →
+          </a>
+        </div>
+      </div>`;
+  }).join('');
+
+  renderPagination(data.length);
+}
+
+function renderPagination(total){
+  const pages = Math.ceil(total/PAGE_SIZE);
+  const pg=$('pagination');
+  if(pages<=1){ pg.innerHTML=''; return; }
+  let html=`<button class="page-btn" onclick="goPage(${currentPage-1})" ${currentPage===1?'disabled':''}>‹</button>`;
+  for(let i=1;i<=pages;i++){
+    html+=`<button class="page-btn ${i===currentPage?'active':''}" onclick="goPage(${i})">${i}</button>`;
+  }
+  html+=`<button class="page-btn" onclick="goPage(${currentPage+1})" ${currentPage===pages?'disabled':''}>›</button>`;
+  pg.innerHTML=html;
+}
+
+function goPage(n){ currentPage=n; renderOrders(); window.scrollTo({top:0,behavior:'smooth'}); }
+
+function filtrarEstado(estado){
+  document.querySelectorAll('.qs-card').forEach(c=>c.classList.remove('active'));
+  const map={'':'qs_todos','PENDIENTE':'qs_pendiente','ENTREGADO':'qs_entregado','CANCELADO':'qs_cancelado'};
+  if(map[estado]) $(map[estado]).classList.add('active');
+  estadoFilter=$('estadoSelect').value=estado;
+  currentPage=1; renderOrders();
+}
+
+// Eventos
+$('estadoSelect').addEventListener('change',e=>{ estadoFilter=e.target.value; currentPage=1; renderOrders(); });
+let st;
+$('searchInput').addEventListener('input',e=>{ clearTimeout(st); st=setTimeout(()=>{ searchFilter=e.target.value.trim().toLowerCase(); currentPage=1; renderOrders(); },350); });
+$('fechaDesde').addEventListener('change',e=>{ fechaDesde=e.target.value; currentPage=1; renderOrders(); });
+$('fechaHasta').addEventListener('change',e=>{ fechaHasta=e.target.value; currentPage=1; renderOrders(); });
+
+(async()=>{
+  loading(true);
+  ID_COMPRADOR=await getComprador();
+  await loadOrders();
+  loading(false);
+})();
+</script>
+</body>
+</html>

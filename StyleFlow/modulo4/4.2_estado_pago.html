@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StyleFlow — Estado del Pago</title>
+  <link rel="stylesheet" href="../styles.css">
+  <style>
+    .status-layout {
+      display:grid; grid-template-columns:1fr 300px;
+      gap:2rem; align-items:start;
+      max-width:860px; margin:0 auto;
+    }
+    @media(max-width:780px){ .status-layout{ grid-template-columns:1fr; } }
+
+    /* Tarjeta de estado principal */
+    .status-card {
+      background:var(--bg-card); border:1px solid var(--border);
+      padding:2rem; text-align:center;
+      margin-bottom:1rem;
+    }
+    .status-icon { font-size:3.5rem; margin-bottom:0.75rem; }
+    .status-title {
+      font-family:'Playfair Display',serif;
+      font-size:1.6rem; font-weight:600; margin-bottom:0.35rem;
+    }
+    .status-sub { font-size:0.88rem; color:var(--text-muted); margin-bottom:1.5rem; }
+
+    /* Badge de estado grande */
+    .status-badge-lg {
+      display:inline-block;
+      padding:0.5rem 1.5rem;
+      font-size:0.85rem; font-weight:700;
+      text-transform:uppercase; letter-spacing:0.12em;
+      border-radius:2px; margin-bottom:1.5rem;
+    }
+    .sb-PENDIENTE    { background:rgba(196,110,67,0.15); color:var(--terra-dark); }
+    .sb-PROCESADO    { background:rgba(45,106,79,0.12);  color:var(--success); }
+    .sb-FALLIDO      { background:rgba(155,34,38,0.1);   color:var(--danger); }
+    .sb-REEMBOLSADO  { background:rgba(41,130,189,0.12); color:#1a6a9a; }
+
+    /* Detalles del pago */
+    .pago-detalles {
+      background:var(--bg-card); border:1px solid var(--border);
+      padding:1.5rem;
+    }
+    .pago-detalles-title {
+      font-size:0.72rem; font-weight:600;
+      text-transform:uppercase; letter-spacing:0.14em;
+      color:var(--text-muted); margin-bottom:1rem;
+      padding-bottom:0.6rem; border-bottom:1px solid var(--border-soft);
+    }
+    .detail-row {
+      display:flex; justify-content:space-between; align-items:flex-start;
+      padding:0.65rem 0; border-bottom:1px solid var(--border-soft);
+      font-size:0.85rem;
+    }
+    .detail-row:last-child { border-bottom:none; }
+    .detail-row .k { color:var(--text-muted); flex-shrink:0; min-width:110px; }
+    .detail-row .v { font-weight:600; text-align:right; word-break:break-all; }
+
+    /* Métodos icono */
+    .metodo-chip {
+      display:inline-flex; align-items:center; gap:0.4rem;
+      padding:4px 10px; border:1px solid var(--border);
+      border-radius:2px; font-size:0.82rem; font-weight:500;
+    }
+
+    /* Orden info lateral */
+    .orden-sidebar {
+      background:var(--bg-card); border:1px solid var(--border); padding:1.5rem;
+      position:sticky; top:80px;
+    }
+    .orden-sidebar-title {
+      font-family:'Playfair Display',serif;
+      font-size:1rem; font-weight:600; margin-bottom:0.75rem;
+      padding-bottom:0.6rem; border-bottom:1px solid var(--border-soft);
+    }
+    .ord-row {
+      display:flex; justify-content:space-between;
+      font-size:0.82rem; margin-bottom:0.45rem; color:var(--text-muted);
+    }
+    .ord-row .v { font-weight:600; color:var(--text); }
+    .ord-total {
+      display:flex; justify-content:space-between;
+      font-weight:700; font-size:1rem;
+      padding-top:0.6rem; margin-top:0.4rem;
+      border-top:1.5px solid var(--border);
+    }
+
+    /* Timeline de estados */
+    .timeline { margin-top:1rem; }
+    .tl-item {
+      display:flex; gap:0.75rem; align-items:flex-start;
+      padding-bottom:0.85rem; position:relative;
+      font-size:0.82rem;
+    }
+    .tl-item:not(:last-child)::after {
+      content:''; position:absolute; left:9px; top:20px;
+      width:1.5px; height:calc(100% - 8px); background:var(--border);
+    }
+    .tl-dot {
+      width:20px; height:20px; border-radius:50%; flex-shrink:0;
+      display:flex; align-items:center; justify-content:center;
+      font-size:0.65rem; z-index:1;
+    }
+    .tl-dot.done    { background:var(--success); color:#fff; }
+    .tl-dot.active  { background:var(--terra); color:#fff; }
+    .tl-dot.pending { background:var(--border); }
+    .tl-dot.fail    { background:var(--danger); color:#fff; }
+    .tl-label { font-weight:600; }
+    .tl-date  { color:var(--text-muted); font-size:0.75rem; }
+
+    /* Acción reintentar */
+    .retry-box {
+      background:rgba(155,34,38,0.06); border:1px solid rgba(155,34,38,0.15);
+      padding:1rem; margin-top:1rem; text-align:center;
+    }
+    .retry-box p { font-size:0.85rem; color:var(--danger); margin-bottom:0.75rem; }
+  </style>
+</head>
+<body>
+
+<nav class="navbar">
+  <a class="navbar-brand" href="../modulo2/2.1_catalogo.html">Style<span>Flow</span></a>
+  <ul class="navbar-links">
+    <li><a href="../modulo2/2.1_catalogo.html">Catálogo</a></li>
+    <li><a href="../modulo3/3.1_carrito.html">🛒 Carrito</a></li>
+    <li><a href="../modulo3/3.5_mis_ordenes.html">Mis órdenes</a></li>
+  </ul>
+</nav>
+
+<div class="loading-overlay" id="loading"><div class="spinner"></div></div>
+
+<div class="container page-wrapper">
+
+  <div class="page-header">
+    <div class="eyebrow">Módulo 4 · Interfaz 4.2</div>
+    <h1>Estado del Pago</h1>
+    <p id="pageSubtitle">Consulta el estado y detalles de tu transacción</p>
+  </div>
+
+  <div class="alert" id="alertMsg"></div>
+
+  <div class="status-layout">
+
+    <!-- ── Columna principal ──────────────────────────────── -->
+    <div>
+
+      <!-- Estado visual -->
+      <div class="status-card" id="statusCard">
+        <div class="status-icon" id="statusIcon">⏳</div>
+        <div class="status-title" id="statusTitle">Cargando…</div>
+        <div class="status-sub"  id="statusSub"></div>
+        <div class="status-badge-lg" id="statusBadge"></div>
+      </div>
+
+      <!-- Detalles del pago -->
+      <div class="pago-detalles">
+        <div class="pago-detalles-title">Detalles de la transacción</div>
+
+        <div class="detail-row">
+          <span class="k">Método</span>
+          <span class="v" id="dMetodo">—</span>
+        </div>
+        <div class="detail-row">
+          <span class="k">Monto</span>
+          <span class="v" id="dMonto">—</span>
+        </div>
+        <div class="detail-row">
+          <span class="k">Moneda</span>
+          <span class="v" id="dMoneda">—</span>
+        </div>
+        <div class="detail-row">
+          <span class="k">Referencia</span>
+          <span class="v" id="dRef" style="font-family:monospace;font-size:0.78rem">—</span>
+        </div>
+        <div class="detail-row">
+          <span class="k">Fecha</span>
+          <span class="v" id="dFecha">—</span>
+        </div>
+        <div class="detail-row">
+          <span class="k">Estado</span>
+          <span class="v" id="dEstado">—</span>
+        </div>
+      </div>
+
+      <!-- Timeline de estados -->
+      <div class="pago-detalles" style="margin-top:1rem">
+        <div class="pago-detalles-title">Historial</div>
+        <div class="timeline" id="timeline"></div>
+      </div>
+
+      <!-- Caja de reintento (solo si FALLIDO) -->
+      <div class="retry-box" id="retryBox" style="display:none">
+        <p>El pago no pudo procesarse. Puedes intentar con otro método.</p>
+        <a id="btnReintentar" href="#" class="btn btn-terra">Reintentar pago</a>
+      </div>
+    </div>
+
+    <!-- ── Sidebar orden ──────────────────────────────────── -->
+    <div class="orden-sidebar">
+      <div class="orden-sidebar-title">Orden</div>
+      <div class="ord-row">
+        <span>ID</span>
+        <span class="v" id="ordId" style="font-family:monospace;font-size:0.75rem">—</span>
+      </div>
+      <div class="ord-row">
+        <span>Estado orden</span>
+        <span class="v" id="ordEstado">—</span>
+      </div>
+      <div class="ord-row">
+        <span>Subtotal</span>
+        <span class="v" id="ordSubtotal">—</span>
+      </div>
+      <div class="ord-row">
+        <span>Descuento</span>
+        <span class="v" id="ordDesc">—</span>
+      </div>
+      <div class="ord-row">
+        <span>Envío</span>
+        <span class="v" id="ordEnvio">—</span>
+      </div>
+      <div class="ord-total">
+        <span>Total</span>
+        <span id="ordTotal">—</span>
+      </div>
+
+      <hr class="divider">
+
+      <div style="display:flex;flex-direction:column;gap:0.5rem">
+        <a id="btnVerOrden" href="#" class="btn btn-outline btn-sm" style="width:100%">
+          Ver detalle de orden
+        </a>
+        <a href="../modulo3/3.5_mis_ordenes.html" class="btn btn-ghost btn-sm" style="width:100%">
+          ← Mis órdenes
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../config.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const loading = s => $('loading').classList.toggle('show', s);
+const fmt = n => '$' + Number(n).toLocaleString('es-MX', { minimumFractionDigits:2 });
+
+const params   = new URLSearchParams(location.search);
+const ID_ORDEN = params.get('id_orden');
+
+const METODO_ICON = {
+  TARJETA:'💳', TRANSFERENCIA:'🏦', PAYPAL:'🅿', EFECTIVO:'💵'
+};
+
+const STATUS_CONFIG = {
+  PENDIENTE:   { icon:'⏳', title:'Pago pendiente',    sub:'Tu pago está en espera de confirmación.',        cls:'sb-PENDIENTE' },
+  PROCESADO:   { icon:'✅', title:'Pago confirmado',   sub:'Tu transacción fue procesada exitosamente.',     cls:'sb-PROCESADO' },
+  FALLIDO:     { icon:'❌', title:'Pago fallido',      sub:'No pudimos procesar tu pago.',                   cls:'sb-FALLIDO'   },
+  REEMBOLSADO: { icon:'↩',  title:'Pago reembolsado',  sub:'Se ha realizado un reembolso a tu cuenta.',      cls:'sb-REEMBOLSADO'}
+};
+
+function showAlert(msg, type='danger'){
+  const el=$('alertMsg'); el.className=`alert alert-${type} show`; el.textContent=msg;
+}
+
+function renderTimeline(estadoPago, fecha){
+  const pasos = [
+    { key:'creado',    label:'Pago iniciado',       date: fecha },
+    { key:'procesado', label:'Pago confirmado',      date: estadoPago==='PROCESADO'?fecha:null, estado:estadoPago },
+    { key:'notif',     label:'Notificación enviada', date: estadoPago==='PROCESADO'?fecha:null }
+  ];
+
+  const tl = $('timeline');
+  tl.innerHTML = pasos.map(p=>{
+    let dotCls='pending', dotContent='';
+    if(p.key==='creado'){ dotCls='done'; dotContent='✓'; }
+    else if(p.key==='procesado'){
+      if(estadoPago==='PROCESADO'){ dotCls='done'; dotContent='✓'; }
+      else if(estadoPago==='FALLIDO'){ dotCls='fail'; dotContent='✕'; }
+      else { dotCls='active'; dotContent=''; }
+    }
+    else if(p.key==='notif' && estadoPago==='PROCESADO'){ dotCls='done'; dotContent='✓'; }
+
+    const fechaStr = p.date ? new Date(p.date).toLocaleString('es-MX',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}) : '—';
+
+    return `<div class="tl-item">
+      <div class="tl-dot ${dotCls}">${dotContent}</div>
+      <div>
+        <div class="tl-label">${p.label}</div>
+        <div class="tl-date">${fechaStr}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function loadPago(){
+  if(!ID_ORDEN){ showAlert('No se especificó ninguna orden.'); return; }
+  loading(true);
+
+  const { data: pago, error: errPago } = await sb.from('pago')
+    .select('id_pago, metodo, monto, moneda, referencia, estado, fecha_pago')
+    .eq('id_orden', ID_ORDEN)
+    .single();
+
+  const { data: orden } = await sb.from('orden')
+    .select('id_orden, estado, subtotal, descuento_total, costo_envio, total_final')
+    .eq('id_orden', ID_ORDEN)
+    .single();
+
+  loading(false);
+
+  if(errPago || !pago){ showAlert('Pago no encontrado para esta orden.'); return; }
+
+  // ── Estado visual ─────────────────────────────────────────
+  const cfg = STATUS_CONFIG[pago.estado] || STATUS_CONFIG.PENDIENTE;
+  $('statusIcon').textContent = cfg.icon;
+  $('statusTitle').textContent= cfg.title;
+  $('statusSub').textContent  = cfg.sub;
+  $('statusBadge').textContent= pago.estado.replace('_',' ');
+  $('statusBadge').className  = `status-badge-lg ${cfg.cls}`;
+
+  // ── Detalles ──────────────────────────────────────────────
+  const icon = METODO_ICON[pago.metodo] || '💰';
+  $('dMetodo').innerHTML = `<span class="metodo-chip">${icon} ${pago.metodo||'—'}</span>`;
+  $('dMonto').textContent  = fmt(pago.monto);
+  $('dMoneda').textContent = pago.moneda || 'MXN';
+  $('dRef').textContent    = pago.referencia || 'Sin referencia';
+  $('dFecha').textContent  = pago.fecha_pago
+    ? new Date(pago.fecha_pago).toLocaleString('es-MX',{day:'2-digit',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'})
+    : '—';
+  $('dEstado').innerHTML = `<span class="badge sb-${pago.estado}">${pago.estado}</span>`;
+
+  // ── Sidebar orden ─────────────────────────────────────────
+  if(orden){
+    $('ordId').textContent      = '# '+orden.id_orden.substring(0,8).toUpperCase();
+    $('ordEstado').textContent  = orden.estado;
+    $('ordSubtotal').textContent= fmt(orden.subtotal);
+    $('ordDesc').textContent    = orden.descuento_total > 0 ? '−'+fmt(orden.descuento_total) : '$0.00';
+    $('ordEnvio').textContent   = fmt(orden.costo_envio);
+    $('ordTotal').textContent   = fmt(orden.total_final);
+    $('btnVerOrden').href       = `../modulo3/3.6_detalle_orden.html?id=${ID_ORDEN}`;
+  }
+
+  // ── Timeline ──────────────────────────────────────────────
+  renderTimeline(pago.estado, pago.fecha_pago);
+
+  // ── Botón reintentar si FALLIDO ───────────────────────────
+  if(pago.estado === 'FALLIDO'){
+    $('retryBox').style.display='block';
+    $('btnReintentar').href = `4.1_pago.html?id_orden=${ID_ORDEN}`;
+  }
+}
+
+loadPago();
+</script>
+</body>
+</html>

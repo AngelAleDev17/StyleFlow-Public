@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StyleFlow — Gestión de Cupones</title>
+  <link rel="stylesheet" href="../styles.css">
+  <style>
+    .layout-2col { display:grid; grid-template-columns:380px 1fr; gap:2rem; align-items:start; }
+    @media(max-width:860px){ .layout-2col{ grid-template-columns:1fr; } }
+    .form-panel { background:var(--bg-card); border:1px solid var(--border); padding:1.75rem; position:sticky; top:80px; }
+    .form-panel-title { font-family:'Playfair Display',serif; font-size:1.2rem; font-weight:600; margin-bottom:1.5rem; padding-bottom:0.75rem; border-bottom:1px solid var(--border-soft); display:flex; justify-content:space-between; align-items:center; }
+
+    /* Tipo descuento chips */
+    .tipo-chips { display:flex; gap:0.5rem; margin-bottom:0.25rem; }
+    .tipo-chip { flex:1; padding:0.6rem; border:2px solid var(--border); text-align:center; cursor:pointer; font-size:0.82rem; font-weight:600; transition:all 0.2s; background:var(--bg-card); }
+    .tipo-chip:hover { border-color:var(--text-muted); }
+    .tipo-chip.selected { background:var(--text); color:#fff; border-color:var(--text); }
+
+    /* Tarjeta de cupón */
+    .cupon-card { background:var(--bg-card); border:1px solid var(--border); padding:1.1rem 1.25rem; margin-bottom:0.6rem; display:flex; align-items:center; gap:1rem; flex-wrap:wrap; transition:box-shadow 0.2s; }
+    .cupon-card:hover { box-shadow:var(--shadow); }
+    .cupon-code { font-family:monospace; font-size:1rem; font-weight:700; letter-spacing:0.08em; flex:1; min-width:120px; }
+    .cupon-type-badge { font-size:0.7rem; font-weight:600; text-transform:uppercase; letter-spacing:0.08em; padding:2px 8px; border-radius:2px; }
+    .ct-PORCENTAJE { background:rgba(12,48,27,0.08); color:var(--text); }
+    .ct-MONTO_FIJO { background:rgba(196,110,67,0.12); color:var(--terra-dark); }
+    .cupon-value { font-size:1.1rem; font-weight:700; color:var(--terra); min-width:60px; text-align:center; }
+    .cupon-meta  { font-size:0.72rem; color:var(--text-muted); line-height:1.5; }
+    .progress-bar { height:4px; background:var(--bg-soft); border-radius:2px; overflow:hidden; width:120px; margin-top:3px; }
+    .progress-fill { height:100%; background:var(--terra); border-radius:2px; }
+
+    /* Estado chip */
+    .estado-on  { background:rgba(45,106,79,0.12); color:var(--success); }
+    .estado-off { background:rgba(155,34,38,0.1);  color:var(--danger); }
+
+    /* Toggle activo */
+    .toggle-switch { position:relative; width:38px; height:22px; cursor:pointer; }
+    .toggle-switch input { display:none; }
+    .toggle-track { position:absolute; inset:0; background:var(--border); border-radius:11px; transition:background 0.2s; }
+    .toggle-switch input:checked + .toggle-track { background:var(--success); }
+    .toggle-thumb { position:absolute; top:3px; left:3px; width:16px; height:16px; background:#fff; border-radius:50%; transition:left 0.2s; }
+    .toggle-switch input:checked ~ .toggle-thumb { left:19px; }
+
+    /* KPIs */
+    .kpi-mini { display:grid; grid-template-columns:repeat(3,1fr); gap:0.75rem; margin-bottom:1.5rem; }
+    .km-card { background:var(--bg-card); border:1px solid var(--border); padding:0.85rem; text-align:center; }
+    .km-num   { font-family:'Playfair Display',serif; font-size:1.3rem; font-weight:600; }
+    .km-label { font-size:0.68rem; font-weight:600; text-transform:uppercase; letter-spacing:0.1em; color:var(--text-muted); }
+
+    .toolbar { display:flex; gap:0.75rem; flex-wrap:wrap; align-items:center; margin-bottom:1.25rem; }
+    .sw { position:relative; flex:1; min-width:160px; }
+    .sw input { width:100%; background:var(--bg-card); border:1.5px solid var(--border); border-radius:2px; padding:0.55rem 0.9rem 0.55rem 2.1rem; font-size:0.88rem; color:var(--text); }
+    .sw input:focus { border-color:var(--text); outline:none; }
+    .si { position:absolute; left:0.65rem; top:50%; transform:translateY(-50%); color:var(--text-muted); font-size:0.85rem; }
+
+    .toast { position:fixed; bottom:2rem; right:2rem; background:var(--success); color:#fff; padding:0.75rem 1.25rem; border-radius:2px; font-size:0.85rem; font-weight:500; opacity:0; transform:translateY(10px); transition:all 0.3s; z-index:200; }
+    .toast.show { opacity:1; transform:translateY(0); }
+
+    /* Tabs */
+    .tabs { display:flex; border-bottom:1px solid var(--border); margin-bottom:1.5rem; }
+    .tab-btn { padding:0.6rem 1.25rem; font-size:0.82rem; font-weight:600; text-transform:uppercase; letter-spacing:0.08em; background:none; border:none; border-bottom:2px solid transparent; cursor:pointer; color:var(--text-muted); margin-bottom:-1px; transition:all 0.2s; }
+    .tab-btn.active { color:var(--text); border-bottom-color:var(--text); }
+    .tab-panel { display:none; }
+    .tab-panel.active { display:block; }
+  </style>
+</head>
+<body>
+<nav class="navbar">
+  <a class="navbar-brand" href="../modulo2/2.1_catalogo.html">Style<span>Flow</span></a>
+  <ul class="navbar-links">
+    <li><a href="8.1_gestion_cupones.html" class="active">Cupones (Admin)</a></li>
+  </ul>
+</nav>
+<div class="loading-overlay" id="loading"><div class="spinner"></div></div>
+<div class="toast" id="toast"></div>
+
+<div class="container page-wrapper">
+  <div class="page-header">
+    <div class="eyebrow">Módulo 8 · Interfaces 8.1 y 8.2 · Administrador</div>
+    <h1>Gestión de Cupones</h1>
+    <p>Crea, edita y monitorea el uso de cupones de descuento</p>
+  </div>
+
+  <!-- KPIs -->
+  <div class="kpi-mini">
+    <div class="km-card"><div class="km-num" id="kv_total">—</div><div class="km-label">Total</div></div>
+    <div class="km-card"><div class="km-num" id="kv_activos" style="color:var(--success)">—</div><div class="km-label">Activos</div></div>
+    <div class="km-card"><div class="km-num" id="kv_usos" style="color:var(--terra)">—</div><div class="km-label">Usos totales</div></div>
+  </div>
+
+  <div class="layout-2col">
+
+    <!-- ── Formulario ────────────────────────────────────── -->
+    <div class="form-panel">
+      <div class="form-panel-title">
+        <span id="formTitle">Nuevo cupón</span>
+        <button class="btn btn-ghost btn-sm" onclick="resetForm()">✕ Limpiar</button>
+      </div>
+      <div class="alert" id="formAlert"></div>
+
+      <div class="form-group">
+        <label class="form-label">Código *</label>
+        <input type="text" id="f_codigo" class="form-control" placeholder="STYLE20" style="text-transform:uppercase;font-family:monospace;font-weight:700">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Tipo de descuento *</label>
+        <div class="tipo-chips">
+          <div class="tipo-chip selected" id="tc_PORCENTAJE" onclick="selTipo('PORCENTAJE')">% Porcentaje</div>
+          <div class="tipo-chip" id="tc_MONTO_FIJO" onclick="selTipo('MONTO_FIJO')">$ Monto fijo</div>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Valor * <span id="valorHint" class="text-muted text-small">(%)</span></label>
+        <input type="number" id="f_valor" class="form-control" placeholder="0" min="0" step="0.01">
+      </div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label">Fecha inicio *</label>
+          <input type="datetime-local" id="f_inicio" class="form-control">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Fecha fin *</label>
+          <input type="datetime-local" id="f_fin" class="form-control">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Usos máximos</label>
+        <input type="number" id="f_usos" class="form-control" value="100" min="1">
+      </div>
+      <div class="form-group" style="display:flex;align-items:center;gap:0.75rem">
+        <input type="checkbox" id="f_activo" checked style="width:15px;height:15px;accent-color:var(--text)">
+        <label for="f_activo" class="form-label" style="margin:0">Cupón activo</label>
+      </div>
+      <button class="btn btn-terra" style="width:100%" onclick="guardarCupon()">
+        <span id="btnLabel">Crear cupón</span>
+      </button>
+    </div>
+
+    <!-- ── Lista y historial ─────────────────────────────── -->
+    <div>
+      <!-- Tabs 8.1 / 8.2 -->
+      <div class="tabs">
+        <button class="tab-btn active" onclick="showTab('cupones',this)">Cupones</button>
+        <button class="tab-btn" onclick="showTab('historial',this)">Historial de uso</button>
+      </div>
+
+      <!-- Tab 8.1: Cupones -->
+      <div class="tab-panel active" id="tab_cupones">
+        <div class="toolbar">
+          <div class="sw"><span class="si">🔍</span><input type="text" id="searchInput" placeholder="Buscar código…"></div>
+          <select class="form-control" id="estadoFilter" style="width:auto">
+            <option value="">Todos</option>
+            <option value="activo">Activos</option>
+            <option value="inactivo">Inactivos</option>
+            <option value="agotado">Agotados</option>
+          </select>
+        </div>
+        <div id="cuponList"></div>
+        <div class="empty-state" id="emptyCupones" style="display:none"><div class="empty-icon">🏷️</div><h3>Sin cupones</h3></div>
+        <div class="pagination" id="pagCupones"></div>
+      </div>
+
+      <!-- Tab 8.2: Historial de uso -->
+      <div class="tab-panel" id="tab_historial">
+        <div class="toolbar">
+          <div class="sw"><span class="si">🔍</span><input type="text" id="histSearchInput" placeholder="Buscar cupón u orden…"></div>
+          <input type="date" id="histFechaD" class="form-control" style="width:auto">
+          <input type="date" id="histFechaH" class="form-control" style="width:auto">
+        </div>
+        <div class="table-wrap">
+          <table id="histTable">
+            <thead><tr><th>Cupón</th><th>Orden</th><th>Fecha de uso</th><th>Descuento</th></tr></thead>
+            <tbody id="histBody"><tr><td colspan="4" style="text-align:center;padding:2rem;color:var(--text-muted)">Selecciona la pestaña para cargar…</td></tr></tbody>
+          </table>
+        </div>
+        <div class="empty-state" id="emptyHist" style="display:none"><div class="empty-icon">📋</div><h3>Sin registros</h3></div>
+        <div class="pagination" id="pagHist"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../config.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const loading = s => $('loading').classList.toggle('show', s);
+const fmt = n => '$' + Number(n).toLocaleString('es-MX',{minimumFractionDigits:2});
+const fmtDate = d => d?new Date(d).toLocaleDateString('es-MX',{day:'2-digit',month:'short',year:'numeric'}):'—';
+const fmtDT   = d => d?new Date(d).toLocaleString('es-MX',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'—';
+
+let allCupones=[], allHistorial=[], editingId=null, tipoCupon='PORCENTAJE';
+let pageCup=1, pageHist=1; const PS=10;
+let searchC='', estadoC='', searchH='', fechaHD='', fechaHH='';
+let histLoaded=false;
+
+function showToast(msg,ok=true){ const t=$('toast'); t.textContent=msg; t.style.background=ok?'var(--success)':'var(--danger)'; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2500); }
+function showFormAlert(msg){ const el=$('formAlert'); el.className='alert alert-danger show'; el.textContent=msg; }
+function clearFormAlert(){ $('formAlert').className='alert'; }
+
+function showTab(tab,btn){
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+  btn.classList.add('active'); $(`tab_${tab}`).classList.add('active');
+  if(tab==='historial'&&!histLoaded){ loadHistorial(); histLoaded=true; }
+}
+
+function selTipo(t){
+  tipoCupon=t;
+  document.querySelectorAll('.tipo-chip').forEach(c=>c.classList.remove('selected'));
+  $(`tc_${t}`).classList.add('selected');
+  $('valorHint').textContent=t==='PORCENTAJE'?'(%)':'(MXN)';
+}
+
+async function loadCupones(){
+  loading(true);
+  const { data } = await sb.from('cupon').select('*').order('fecha_inicio',{ascending:false});
+  loading(false);
+  allCupones=data||[];
+  $('kv_total').textContent=allCupones.length;
+  $('kv_activos').textContent=allCupones.filter(c=>c.activo).length;
+  $('kv_usos').textContent=allCupones.reduce((s,c)=>s+c.usos_actuales,0);
+  renderCupones();
+}
+
+function filteredCupones(){ return allCupones.filter(c=>{
+  if(searchC&&!(c.codigo||'').toLowerCase().includes(searchC))return false;
+  if(estadoC==='activo'&&!c.activo)return false;
+  if(estadoC==='inactivo'&&c.activo)return false;
+  if(estadoC==='agotado'&&c.usos_actuales<c.usos_maximos)return false;
+  return true;
+}); }
+
+function renderCupones(){
+  const data=filteredCupones();
+  if(!data.length){ $('cuponList').innerHTML=''; $('emptyCupones').style.display='block'; $('pagCupones').innerHTML=''; return; }
+  $('emptyCupones').style.display='none';
+  const start=(pageCup-1)*PS; const paged=data.slice(start,start+PS);
+  $('cuponList').innerHTML=paged.map(c=>{
+    const pct=Math.round((c.usos_actuales/c.usos_maximos)*100);
+    const agotado=c.usos_actuales>=c.usos_maximos;
+    const vigente=new Date()<new Date(c.fecha_fin)&&new Date()>new Date(c.fecha_inicio);
+    return `<div class="cupon-card">
+      <div>
+        <div class="cupon-code">${c.codigo}</div>
+        <span class="cupon-type-badge ct-${c.tipo_descuento}">${c.tipo_descuento==='PORCENTAJE'?'Porcentaje':'Monto fijo'}</span>
+      </div>
+      <div class="cupon-value">${c.tipo_descuento==='PORCENTAJE'?c.valor+'%':fmt(c.valor)}</div>
+      <div class="cupon-meta">
+        <div>${fmtDate(c.fecha_inicio)} → ${fmtDate(c.fecha_fin)}</div>
+        <div>${c.usos_actuales} / ${c.usos_maximos} usos</div>
+        <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:0.35rem;align-items:flex-end">
+        <span class="badge ${c.activo&&vigente&&!agotado?'estado-on':'estado-off'}">${agotado?'Agotado':c.activo&&vigente?'Activo':'Inactivo'}</span>
+        <label class="toggle-switch">
+          <input type="checkbox" ${c.activo?'checked':''} onchange="toggleActivo('${c.id_cupon}',this.checked)">
+          <div class="toggle-track"></div><div class="toggle-thumb"></div>
+        </label>
+      </div>
+      <div style="display:flex;gap:0.35rem">
+        <button class="btn-icon" onclick="editarCupon('${c.id_cupon}')" title="Editar">✏️</button>
+      </div>
+    </div>`;
+  }).join('');
+  renderPageCup(data.length);
+}
+
+async function guardarCupon(){
+  clearFormAlert();
+  const codigo=$('f_codigo').value.trim().toUpperCase(); if(!codigo){ showFormAlert('El código es obligatorio.'); return; }
+  const valor=parseFloat($('f_valor').value); if(!valor||valor<=0){ showFormAlert('Ingresa un valor válido.'); return; }
+  const inicio=$('f_inicio').value; const fin=$('f_fin').value;
+  if(!inicio||!fin){ showFormAlert('Selecciona fechas de inicio y fin.'); return; }
+  if(new Date(fin)<=new Date(inicio)){ showFormAlert('La fecha fin debe ser posterior al inicio.'); return; }
+  const payload={ codigo, tipo_descuento:tipoCupon, valor, fecha_inicio:inicio, fecha_fin:fin, usos_maximos:parseInt($('f_usos').value)||100, activo:$('f_activo').checked };
+  let error;
+  if(editingId){ ({ error }=await sb.from('cupon').update(payload).eq('id_cupon',editingId)); }
+  else { ({ error }=await sb.from('cupon').insert(payload)); }
+  if(error){ showFormAlert(error.code==='23505'?'Este código ya existe.':'Error: '+error.message); return; }
+  showToast(editingId?'✓ Cupón actualizado':'✓ Cupón creado');
+  resetForm(); await loadCupones();
+}
+
+async function toggleActivo(id,val){
+  await sb.from('cupon').update({activo:val}).eq('id_cupon',id);
+  const c=allCupones.find(x=>x.id_cupon===id); if(c)c.activo=val;
+  $('kv_activos').textContent=allCupones.filter(c=>c.activo).length;
+  renderCupones();
+}
+
+function editarCupon(id){
+  const c=allCupones.find(x=>x.id_cupon===id); if(!c)return;
+  editingId=id; $('formTitle').textContent='Editar cupón'; $('btnLabel').textContent='Guardar cambios';
+  $('f_codigo').value=c.codigo; selTipo(c.tipo_descuento); $('f_valor').value=c.valor;
+  $('f_inicio').value=c.fecha_inicio?.substring(0,16)||'';
+  $('f_fin').value=c.fecha_fin?.substring(0,16)||'';
+  $('f_usos').value=c.usos_maximos; $('f_activo').checked=c.activo;
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function resetForm(){ editingId=null; $('formTitle').textContent='Nuevo cupón'; $('btnLabel').textContent='Crear cupón'; ['f_codigo','f_valor','f_inicio','f_fin'].forEach(id=>$(id).value=''); $('f_usos').value=100; $('f_activo').checked=true; clearFormAlert(); }
+
+// ── Historial (8.2) ─────────────────────────────────────────
+async function loadHistorial(){
+  loading(true);
+  const { data } = await sb.from('cupon_orden')
+    .select('fecha_uso,id_orden,cupon:id_cupon(codigo,tipo_descuento,valor)')
+    .order('fecha_uso',{ascending:false});
+  loading(false);
+  allHistorial=data||[];
+  renderHistorial();
+}
+
+function filteredHist(){ return allHistorial.filter(h=>{
+  if(searchH&&!( (h.cupon?.codigo||'').toLowerCase().includes(searchH)||(h.id_orden||'').toLowerCase().includes(searchH) ))return false;
+  if(fechaHD&&new Date(h.fecha_uso)<new Date(fechaHD))return false;
+  if(fechaHH&&new Date(h.fecha_uso)>new Date(fechaHH+'T23:59:59'))return false;
+  return true;
+}); }
+
+function renderHistorial(){
+  const data=filteredHist();
+  if(!data.length){ $('histBody').innerHTML=''; $('emptyHist').style.display='block'; $('pagHist').innerHTML=''; return; }
+  $('emptyHist').style.display='none';
+  const start=(pageHist-1)*PS; const paged=data.slice(start,start+PS);
+  $('histBody').innerHTML=paged.map(h=>`<tr>
+    <td style="font-family:monospace;font-weight:700">${h.cupon?.codigo||'—'}</td>
+    <td style="font-family:monospace;font-size:0.75rem"># ${(h.id_orden||'').substring(0,8).toUpperCase()}</td>
+    <td style="font-size:0.78rem;white-space:nowrap">${fmtDT(h.fecha_uso)}</td>
+    <td style="font-weight:600;color:var(--success)">
+      ${h.cupon?.tipo_descuento==='PORCENTAJE'?h.cupon?.valor+'%':fmt(h.cupon?.valor||0)}
+    </td>
+  </tr>`).join('');
+  renderPageHist(data.length);
+}
+
+function renderPageCup(total){ const pages=Math.ceil(total/PS); const pg=$('pagCupones'); if(pages<=1){pg.innerHTML='';return;} let html=`<button class="page-btn" onclick="goPageC(${pageCup-1})" ${pageCup===1?'disabled':''}>‹</button>`; for(let i=1;i<=pages;i++)html+=`<button class="page-btn ${i===pageCup?'active':''}" onclick="goPageC(${i})">${i}</button>`; html+=`<button class="page-btn" onclick="goPageC(${pageCup+1})" ${pageCup===pages?'disabled':''}>›</button>`; pg.innerHTML=html; }
+function goPageC(n){ pageCup=n; renderCupones(); }
+function renderPageHist(total){ const pages=Math.ceil(total/PS); const pg=$('pagHist'); if(pages<=1){pg.innerHTML='';return;} let html=`<button class="page-btn" onclick="goPageH(${pageHist-1})" ${pageHist===1?'disabled':''}>‹</button>`; for(let i=1;i<=pages;i++)html+=`<button class="page-btn ${i===pageHist?'active':''}" onclick="goPageH(${i})">${i}</button>`; html+=`<button class="page-btn" onclick="goPageH(${pageHist+1})" ${pageHist===pages?'disabled':''}>›</button>`; pg.innerHTML=html; }
+function goPageH(n){ pageHist=n; renderHistorial(); }
+
+// Eventos
+$('estadoFilter').addEventListener('change',e=>{ estadoC=e.target.value; pageCup=1; renderCupones(); });
+let st1,st2;
+$('searchInput').addEventListener('input',e=>{ clearTimeout(st1); st1=setTimeout(()=>{ searchC=e.target.value.trim().toLowerCase(); pageCup=1; renderCupones(); },350); });
+$('histSearchInput').addEventListener('input',e=>{ clearTimeout(st2); st2=setTimeout(()=>{ searchH=e.target.value.trim().toLowerCase(); pageHist=1; renderHistorial(); },350); });
+$('histFechaD').addEventListener('change',e=>{ fechaHD=e.target.value; pageHist=1; renderHistorial(); });
+$('histFechaH').addEventListener('change',e=>{ fechaHH=e.target.value; pageHist=1; renderHistorial(); });
+
+// Init fecha mínima
+const now=new Date(); const pad=n=>String(n).padStart(2,'0');
+const nowStr=`${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
+$('f_inicio').value=nowStr;
+const fin=new Date(now); fin.setMonth(fin.getMonth()+3);
+$('f_fin').value=`${fin.getFullYear()}-${pad(fin.getMonth()+1)}-${pad(fin.getDate())}T23:59`;
+
+loadCupones();
+</script>
+</body>
+</html>

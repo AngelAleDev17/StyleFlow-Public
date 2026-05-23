@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StyleFlow — Pago</title>
+  <link rel="stylesheet" href="../styles.css">
+  <style>
+    .pay-layout {
+      display: grid;
+      grid-template-columns: 1fr 320px;
+      gap: 2rem;
+      align-items: start;
+    }
+    @media(max-width:860px){ .pay-layout{ grid-template-columns:1fr; } }
+
+    /* Pasos */
+    .checkout-steps {
+      display:flex; gap:0; margin-bottom:2rem;
+      border:1px solid var(--border); overflow:hidden;
+    }
+    .checkout-step {
+      flex:1; padding:0.65rem 1rem;
+      font-size:0.75rem; font-weight:600;
+      text-transform:uppercase; letter-spacing:0.1em;
+      text-align:center; background:var(--bg-soft); color:var(--text-muted);
+      border-right:1px solid var(--border);
+    }
+    .checkout-step:last-child{ border-right:none; }
+    .checkout-step.done   { background:var(--success); color:#fff; }
+    .checkout-step.active { background:var(--text); color:#fff; }
+    .checkout-step a { color:inherit; }
+
+    /* Métodos de pago */
+    .method-grid {
+      display:grid; grid-template-columns:1fr 1fr;
+      gap:0.75rem; margin-bottom:1.5rem;
+    }
+    @media(max-width:500px){ .method-grid{ grid-template-columns:1fr; } }
+
+    .method-card {
+      border:2px solid var(--border);
+      padding:1rem;
+      cursor:pointer;
+      transition:border-color 0.2s, background 0.2s;
+      position:relative;
+      background:var(--bg-card);
+    }
+    .method-card:hover { border-color:var(--text-muted); }
+    .method-card.selected {
+      border-color:var(--text);
+      background:rgba(12,48,27,0.03);
+    }
+    .method-card input[type=radio]{ display:none; }
+    .method-check {
+      position:absolute; top:0.75rem; right:0.75rem;
+      width:18px; height:18px; border-radius:50%;
+      border:2px solid var(--border);
+      display:flex; align-items:center; justify-content:center;
+      font-size:0.6rem; color:transparent;
+      transition:all 0.2s;
+    }
+    .method-card.selected .method-check {
+      background:var(--text); border-color:var(--text); color:#fff;
+    }
+    .method-icon  { font-size:1.8rem; margin-bottom:0.4rem; }
+    .method-label { font-weight:600; font-size:0.88rem; }
+    .method-sub   { font-size:0.72rem; color:var(--text-muted); margin-top:2px; }
+
+    /* Formulario tarjeta */
+    .card-form {
+      background:var(--bg-card); border:1px solid var(--border);
+      padding:1.5rem; margin-bottom:1rem;
+      display:none;
+    }
+    .card-form.show { display:block; }
+    .card-form-title {
+      font-family:'Playfair Display',serif;
+      font-size:1rem; font-weight:600;
+      margin-bottom:1.25rem;
+      padding-bottom:0.6rem;
+      border-bottom:1px solid var(--border-soft);
+    }
+    .card-number-wrap { position:relative; }
+    .card-type-icon {
+      position:absolute; right:0.75rem; top:50%;
+      transform:translateY(-50%); font-size:1.2rem;
+      pointer-events:none;
+    }
+
+    /* Formulario SPEI */
+    .spei-form {
+      background:var(--bg-soft); border:1px solid var(--border);
+      padding:1.25rem; margin-bottom:1rem;
+      display:none;
+    }
+    .spei-form.show { display:block; }
+    .spei-dato {
+      display:flex; justify-content:space-between; align-items:center;
+      padding:0.5rem 0; border-bottom:1px solid var(--border-soft);
+      font-size:0.85rem;
+    }
+    .spei-dato:last-child { border-bottom:none; }
+    .spei-dato .k { color:var(--text-muted); }
+    .spei-dato .v { font-weight:600; font-family:monospace; }
+    .btn-copy {
+      background:none; border:1px solid var(--border);
+      padding:2px 8px; font-size:0.7rem; cursor:pointer;
+      color:var(--text-muted); transition:all 0.2s;
+    }
+    .btn-copy:hover { border-color:var(--text); color:var(--text); }
+
+    /* PayPal mock */
+    .paypal-form {
+      background:var(--bg-card); border:1px solid var(--border);
+      padding:1.5rem; text-align:center; margin-bottom:1rem;
+      display:none;
+    }
+    .paypal-form.show { display:block; }
+    .paypal-logo {
+      font-size:1.5rem; font-weight:700;
+      color:#003087; margin-bottom:0.75rem;
+    }
+
+    /* Oxxo / efectivo */
+    .oxxo-form {
+      background:var(--bg-card); border:1px solid var(--border);
+      padding:1.5rem; text-align:center; margin-bottom:1rem;
+      display:none;
+    }
+    .oxxo-form.show { display:block; }
+    .oxxo-code {
+      font-family:monospace; font-size:1.1rem; font-weight:700;
+      letter-spacing:0.15em; background:var(--bg-soft);
+      border:2px dashed var(--border); padding:0.75rem 1.25rem;
+      margin:0.75rem auto; display:inline-block;
+    }
+
+    /* Panel resumen lateral */
+    .pay-summary {
+      background:var(--bg-card); border:1px solid var(--border);
+      padding:1.5rem; position:sticky; top:80px;
+    }
+    .pay-summary-title {
+      font-family:'Playfair Display',serif;
+      font-size:1.05rem; font-weight:600;
+      margin-bottom:1rem; padding-bottom:0.75rem;
+      border-bottom:1px solid var(--border-soft);
+    }
+    .sum-row {
+      display:flex; justify-content:space-between;
+      font-size:0.85rem; margin-bottom:0.5rem; color:var(--text-muted);
+    }
+    .sum-row .v { font-weight:600; color:var(--text); }
+    .sum-row.desc .v { color:var(--success); }
+    .sum-total {
+      display:flex; justify-content:space-between;
+      font-size:1.1rem; font-weight:700;
+      padding-top:0.75rem; margin-top:0.5rem;
+      border-top:2px solid var(--text);
+    }
+    .security-badges {
+      display:flex; gap:0.5rem; flex-wrap:wrap;
+      margin-top:1.25rem; justify-content:center;
+    }
+    .sec-badge {
+      font-size:0.68rem; font-weight:600;
+      text-transform:uppercase; letter-spacing:0.08em;
+      color:var(--text-muted); border:1px solid var(--border-soft);
+      padding:3px 8px; border-radius:2px;
+      display:flex; align-items:center; gap:4px;
+    }
+
+    /* Estado procesando */
+    .processing-overlay {
+      position:fixed; inset:0;
+      background:rgba(244,243,239,0.92);
+      backdrop-filter:blur(6px);
+      display:flex; flex-direction:column;
+      align-items:center; justify-content:center;
+      gap:1.25rem; z-index:500;
+      opacity:0; pointer-events:none;
+      transition:opacity 0.3s;
+    }
+    .processing-overlay.show { opacity:1; pointer-events:all; }
+    .processing-text {
+      font-family:'Playfair Display',serif;
+      font-size:1.3rem; text-align:center;
+    }
+    .processing-sub { font-size:0.85rem; color:var(--text-muted); }
+
+    /* Éxito */
+    .success-screen {
+      display:none; text-align:center;
+      padding:4rem 2rem; background:var(--bg-card);
+      border:1px solid var(--border); max-width:520px; margin:0 auto;
+    }
+    .success-screen.show { display:block; }
+    .success-icon { font-size:4rem; margin-bottom:1rem; }
+    .success-screen h2 {
+      font-family:'Playfair Display',serif;
+      font-size:1.8rem; margin-bottom:0.5rem;
+    }
+    .success-screen p { color:var(--text-muted); font-size:0.9rem; margin-bottom:0.35rem; }
+
+    /* Input mask helpers */
+    .input-grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:0.75rem; }
+  </style>
+</head>
+<body>
+
+<nav class="navbar">
+  <a class="navbar-brand" href="../modulo2/2.1_catalogo.html">Style<span>Flow</span></a>
+  <ul class="navbar-links">
+    <li><a href="../modulo2/2.1_catalogo.html">Catálogo</a></li>
+    <li><a href="../modulo3/3.1_carrito.html">🛒 Carrito</a></li>
+    <li><a href="../modulo3/3.5_mis_ordenes.html">Mis órdenes</a></li>
+  </ul>
+</nav>
+
+<!-- Overlay procesando -->
+<div class="processing-overlay" id="processingOverlay">
+  <div class="spinner"></div>
+  <div class="processing-text">Procesando tu pago…</div>
+  <div class="processing-sub">No cierres esta ventana</div>
+</div>
+
+<div class="loading-overlay" id="loading"><div class="spinner"></div></div>
+
+<div class="container page-wrapper" id="mainContent">
+
+  <!-- Pasos -->
+  <div class="checkout-steps">
+    <div class="checkout-step done"><a href="../modulo3/3.1_carrito.html">1. Carrito</a></div>
+    <div class="checkout-step done"><a href="../modulo3/3.2_direccion.html">2. Dirección</a></div>
+    <div class="checkout-step done"><a href="../modulo3/3.4_checkout.html">3. Revisión</a></div>
+    <div class="checkout-step active">4. Pago</div>
+  </div>
+
+  <div class="page-header" style="padding-top:0">
+    <div class="eyebrow">Módulo 4 · Interfaz 4.1</div>
+    <h1>Pantalla de Pago</h1>
+    <p>Elige tu método preferido y completa tu compra</p>
+  </div>
+
+  <div class="alert" id="alertMsg"></div>
+
+  <div class="pay-layout">
+
+    <!-- ── Métodos y formularios ──────────────────────────── -->
+    <div>
+
+      <!-- Métodos -->
+      <div style="margin-bottom:1.25rem">
+        <div class="form-label" style="margin-bottom:0.75rem">Método de pago</div>
+        <div class="method-grid">
+          <div class="method-card selected" id="mc_tarjeta" onclick="selectMetodo('TARJETA')">
+            <div class="method-check">✓</div>
+            <div class="method-icon">💳</div>
+            <div class="method-label">Tarjeta</div>
+            <div class="method-sub">Crédito o débito</div>
+          </div>
+          <div class="method-card" id="mc_transferencia" onclick="selectMetodo('TRANSFERENCIA')">
+            <div class="method-check">✓</div>
+            <div class="method-icon">🏦</div>
+            <div class="method-label">SPEI</div>
+            <div class="method-sub">Transferencia bancaria</div>
+          </div>
+          <div class="method-card" id="mc_paypal" onclick="selectMetodo('PAYPAL')">
+            <div class="method-check">✓</div>
+            <div class="method-icon">🅿</div>
+            <div class="method-label">PayPal</div>
+            <div class="method-sub">Paga con tu cuenta</div>
+          </div>
+          <div class="method-card" id="mc_efectivo" onclick="selectMetodo('EFECTIVO')">
+            <div class="method-check">✓</div>
+            <div class="method-icon">💵</div>
+            <div class="method-label">Efectivo</div>
+            <div class="method-sub">OXXO / 7-Eleven</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Form tarjeta -->
+      <div class="card-form show" id="form_TARJETA">
+        <div class="card-form-title">Datos de la tarjeta</div>
+        <div class="form-group">
+          <label class="form-label">Nombre en la tarjeta</label>
+          <input type="text" id="cc_nombre" class="form-control" placeholder="NOMBRE APELLIDO" style="text-transform:uppercase">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Número de tarjeta</label>
+          <div class="card-number-wrap">
+            <input type="text" id="cc_numero" class="form-control" placeholder="0000 0000 0000 0000"
+                   maxlength="19" oninput="formatCardNumber(this)">
+            <span class="card-type-icon" id="cardTypeIcon">💳</span>
+          </div>
+        </div>
+        <div class="input-grid-2">
+          <div class="form-group">
+            <label class="form-label">Vencimiento</label>
+            <input type="text" id="cc_venc" class="form-control" placeholder="MM/AA" maxlength="5" oninput="formatExpiry(this)">
+          </div>
+          <div class="form-group">
+            <label class="form-label">CVV</label>
+            <input type="password" id="cc_cvv" class="form-control" placeholder="•••" maxlength="4">
+          </div>
+        </div>
+        <div class="form-group" style="display:flex;align-items:center;gap:0.75rem">
+          <input type="checkbox" id="cc_guardar" style="width:15px;height:15px;accent-color:var(--text)">
+          <label for="cc_guardar" class="form-label" style="margin:0">Guardar tarjeta para futuras compras</label>
+        </div>
+      </div>
+
+      <!-- Form SPEI -->
+      <div class="spei-form" id="form_TRANSFERENCIA">
+        <p class="text-small text-muted mb-2">Realiza una transferencia SPEI a la siguiente CLABE. Tu pedido se activará automáticamente al confirmar el pago.</p>
+        <div class="spei-dato">
+          <span class="k">Banco</span>
+          <span class="v">STP — Sistema de Transferencias</span>
+        </div>
+        <div class="spei-dato">
+          <span class="k">CLABE</span>
+          <span class="v" id="clabeNum">646180111800000001</span>
+          <button class="btn-copy" onclick="copiar('clabeNum')">Copiar</button>
+        </div>
+        <div class="spei-dato">
+          <span class="k">Referencia</span>
+          <span class="v" id="refNum">SF-000000</span>
+          <button class="btn-copy" onclick="copiar('refNum')">Copiar</button>
+        </div>
+        <div class="spei-dato">
+          <span class="k">Monto exacto</span>
+          <span class="v" id="speiMonto">—</span>
+        </div>
+        <p class="text-small text-muted" style="margin-top:0.75rem">⚠ El pago puede tardar hasta 30 minutos en confirmarse.</p>
+      </div>
+
+      <!-- Form PayPal -->
+      <div class="paypal-form" id="form_PAYPAL">
+        <div class="paypal-logo">Pay<span style="color:#009cde">Pal</span></div>
+        <p class="text-small text-muted mb-2">Serás redirigido a PayPal para completar tu pago de forma segura.</p>
+        <div class="form-group" style="max-width:280px;margin:0 auto">
+          <label class="form-label">Email de PayPal</label>
+          <input type="email" id="pp_email" class="form-control" placeholder="tu@email.com">
+        </div>
+      </div>
+
+      <!-- Form Efectivo / OXXO -->
+      <div class="oxxo-form" id="form_EFECTIVO">
+        <p class="text-small text-muted mb-2">Presenta este código en cualquier tienda OXXO o 7-Eleven para completar tu pago.</p>
+        <div class="oxxo-code" id="oxxoCode">SF-0000-0000-0000</div>
+        <p class="text-small text-muted">Válido por 48 horas · Comisión de $18 MXN</p>
+      </div>
+
+      <!-- Botón pagar -->
+      <button class="btn btn-terra btn-lg" id="btnPagar"
+              style="width:100%;justify-content:center;margin-top:1rem"
+              onclick="procesarPago()">
+        Pagar ahora
+      </button>
+
+      <p class="text-small text-muted mt-1" style="text-align:center">
+        🔒 Conexión cifrada SSL · Tus datos están protegidos
+      </p>
+    </div>
+
+    <!-- ── Resumen lateral ────────────────────────────────── -->
+    <div class="pay-summary">
+      <div class="pay-summary-title">Tu pedido</div>
+
+      <div class="sum-row">
+        <span>Subtotal</span>
+        <span class="v" id="sumSubtotal">—</span>
+      </div>
+      <div class="sum-row desc" id="sumRowDesc" style="display:none">
+        <span>Descuento</span>
+        <span class="v" id="sumDesc">—</span>
+      </div>
+      <div class="sum-row">
+        <span>Envío</span>
+        <span class="v" id="sumEnvio">—</span>
+      </div>
+      <div class="sum-total">
+        <span>Total</span>
+        <span id="sumTotal">—</span>
+      </div>
+
+      <div class="security-badges">
+        <div class="sec-badge">🔒 SSL</div>
+        <div class="sec-badge">✓ PCI DSS</div>
+        <div class="sec-badge">↩ 30 días</div>
+      </div>
+
+      <hr class="divider">
+
+      <!-- Info orden -->
+      <div style="font-size:0.78rem;color:var(--text-muted)">
+        <div style="font-weight:600;color:var(--text);margin-bottom:0.35rem">Orden</div>
+        <div id="infoOrdenId" style="font-family:monospace">—</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Pantalla de éxito -->
+<div class="container page-wrapper" style="display:none" id="successWrapper">
+  <div class="success-screen show">
+    <div class="success-icon">✅</div>
+    <h2>¡Pago confirmado!</h2>
+    <p>Tu pago fue procesado exitosamente.</p>
+    <p id="successRef" class="text-small" style="font-family:monospace;color:var(--terra)"></p>
+    <div style="display:flex;gap:0.75rem;justify-content:center;flex-wrap:wrap;margin-top:1.5rem">
+      <a id="btnVerOrden" href="#" class="btn btn-primary btn-lg">Ver mi orden</a>
+      <a href="../modulo3/3.5_mis_ordenes.html" class="btn btn-outline btn-lg">Mis órdenes</a>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../config.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const loading = s => $('loading').classList.toggle('show', s);
+const fmt = n => '$' + Number(n).toLocaleString('es-MX', { minimumFractionDigits:2 });
+
+// ── Datos de sesión ─────────────────────────────────────────
+let checkout  = {};
+let ID_ORDEN  = null;
+let ID_PAGO   = null;
+let metodo    = 'TARJETA';
+
+function showAlert(msg, type='danger'){
+  const el=$('alertMsg'); el.className=`alert alert-${type} show`; el.textContent=msg;
+  setTimeout(()=>el.classList.remove('show'),5000);
+}
+
+// ── Seleccionar método ──────────────────────────────────────
+function selectMetodo(m){
+  metodo = m;
+  document.querySelectorAll('.method-card').forEach(c=>c.classList.remove('selected'));
+  $(`mc_${m.toLowerCase()}`).classList.add('selected');
+  ['TARJETA','TRANSFERENCIA','PAYPAL','EFECTIVO'].forEach(k=>{
+    const el=$(`form_${k}`);
+    if(el) el.classList.toggle('show', k===m);
+  });
+}
+
+// ── Formateo número tarjeta ─────────────────────────────────
+function formatCardNumber(el){
+  let v = el.value.replace(/\D/g,'').substring(0,16);
+  el.value = v.replace(/(.{4})/g,'$1 ').trim();
+  const icon = $('cardTypeIcon');
+  if(v.startsWith('4'))       icon.textContent='💙'; // Visa
+  else if(v.startsWith('5'))  icon.textContent='🟠'; // MC
+  else if(v.startsWith('34')||v.startsWith('37')) icon.textContent='🟢'; // Amex
+  else icon.textContent='💳';
+}
+function formatExpiry(el){
+  let v=el.value.replace(/\D/g,'').substring(0,4);
+  if(v.length>=3) v=v.substring(0,2)+'/'+v.substring(2);
+  el.value=v;
+}
+
+// ── Copiar al portapapeles ──────────────────────────────────
+function copiar(id){
+  const text=$(id).textContent;
+  navigator.clipboard.writeText(text).then(()=>{
+    const btn=document.querySelector(`[onclick="copiar('${id}')"]`);
+    if(btn){ btn.textContent='✓'; setTimeout(()=>btn.textContent='Copiar',1500); }
+  });
+}
+
+// ── Cargar datos de la orden ────────────────────────────────
+async function cargarOrden(){
+  // Intentar obtener id_orden de la URL o de sessionStorage
+  const params = new URLSearchParams(location.search);
+  ID_ORDEN = params.get('id_orden') || sessionStorage.getItem('sf_ultima_orden');
+
+  checkout = JSON.parse(sessionStorage.getItem('sf_checkout') || '{}');
+
+  if(!ID_ORDEN){
+    showAlert('No se encontró la orden. Regresa al carrito.');
+    return;
+  }
+
+  // Cargar pago existente de la BD
+  const { data: pagoData } = await sb.from('pago')
+    .select('id_pago, metodo, monto, estado, referencia')
+    .eq('id_orden', ID_ORDEN)
+    .single();
+
+  if(pagoData){
+    ID_PAGO = pagoData.id_pago;
+    // Si ya está procesado, mostrar éxito directo
+    if(pagoData.estado === 'PROCESADO'){
+      mostrarExito(pagoData.referencia || 'REF-OK');
+      return;
+    }
+    // Pre-seleccionar método guardado
+    if(pagoData.metodo) selectMetodo(pagoData.metodo);
+  }
+
+  // Cargar totales desde la orden
+  const { data: ordenData } = await sb.from('orden')
+    .select('subtotal, descuento_total, costo_envio, total_final')
+    .eq('id_orden', ID_ORDEN)
+    .single();
+
+  if(ordenData){
+    $('sumSubtotal').textContent = fmt(ordenData.subtotal);
+    $('sumEnvio').textContent    = fmt(ordenData.costo_envio);
+    $('sumTotal').textContent    = fmt(ordenData.total_final);
+    if(ordenData.descuento_total > 0){
+      $('sumRowDesc').style.display='flex';
+      $('sumDesc').textContent = '−'+fmt(ordenData.descuento_total);
+    }
+    // Datos SPEI
+    $('speiMonto').textContent = fmt(ordenData.total_final);
+  } else if(checkout.total){
+    $('sumSubtotal').textContent = fmt(checkout.subtotal||0);
+    $('sumEnvio').textContent    = fmt(checkout.envio||0);
+    $('sumTotal').textContent    = fmt(checkout.total||0);
+  }
+
+  // Referencia SPEI y OXXO simuladas
+  const shortId = ID_ORDEN.substring(0,6).toUpperCase();
+  $('refNum').textContent   = `SF-${shortId}`;
+  $('oxxoCode').textContent = `SF-${shortId.substring(0,4)}-${shortId.substring(4,8)||'0000'}-0000`;
+  $('infoOrdenId').textContent = `# ${ID_ORDEN.substring(0,8).toUpperCase()}`;
+}
+
+// ── Validar formulario tarjeta ──────────────────────────────
+function validarTarjeta(){
+  const num  = $('cc_numero').value.replace(/\s/g,'');
+  const venc = $('cc_venc').value;
+  const cvv  = $('cc_cvv').value;
+  const nom  = $('cc_nombre').value.trim();
+
+  if(!nom)         { showAlert('Ingresa el nombre en la tarjeta.'); return false; }
+  if(num.length < 15){ showAlert('Número de tarjeta incompleto.'); return false; }
+  if(!/^\d{2}\/\d{2}$/.test(venc)){ showAlert('Formato de vencimiento inválido (MM/AA).'); return false; }
+  if(cvv.length < 3){ showAlert('CVV incompleto.'); return false; }
+  return true;
+}
+
+// ── Procesar pago ───────────────────────────────────────────
+async function procesarPago(){
+  if(metodo === 'TARJETA' && !validarTarjeta()) return;
+  if(!ID_ORDEN){ showAlert('Orden no encontrada.'); return; }
+
+  $('processingOverlay').classList.add('show');
+  $('btnPagar').disabled = true;
+
+  // Simular delay de pasarela (1.5 s)
+  await new Promise(r => setTimeout(r, 1500));
+
+  // Generar referencia simulada
+  const ref = `SF-${Date.now().toString(36).toUpperCase()}`;
+
+  try {
+    // 1) Actualizar PAGO → PROCESADO
+    const { error: errPago } = await sb.from('pago')
+      .update({
+        metodo,
+        estado:     'PROCESADO',
+        referencia: ref
+      })
+      .eq('id_orden', ID_ORDEN);
+
+    if(errPago) throw new Error('Pago: '+errPago.message);
+
+    // 2) Actualizar ORDEN → CONFIRMADO
+    await sb.from('orden')
+      .update({ estado: 'CONFIRMADO' })
+      .eq('id_orden', ID_ORDEN);
+
+    $('processingOverlay').classList.remove('show');
+
+    // Limpiar sesión
+    sessionStorage.removeItem('sf_cart');
+    sessionStorage.removeItem('sf_checkout');
+    sessionStorage.removeItem('sf_ultima_orden');
+
+    mostrarExito(ref);
+
+  } catch(err){
+    $('processingOverlay').classList.remove('show');
+    $('btnPagar').disabled = false;
+
+    // Registrar pago fallido
+    await sb.from('pago').update({ estado:'FALLIDO' }).eq('id_orden', ID_ORDEN);
+
+    showAlert('❌ '+err.message);
+  }
+}
+
+// ── Mostrar pantalla de éxito ───────────────────────────────
+function mostrarExito(ref){
+  $('mainContent').style.display = 'none';
+  $('successWrapper').style.display = 'block';
+  $('successRef').textContent = 'Referencia: '+ref;
+  $('btnVerOrden').href = `../modulo3/3.6_detalle_orden.html?id=${ID_ORDEN}`;
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+// ── Init ────────────────────────────────────────────────────
+(async()=>{
+  loading(true);
+  await cargarOrden();
+  loading(false);
+})();
+</script>
+</body>
+</html>

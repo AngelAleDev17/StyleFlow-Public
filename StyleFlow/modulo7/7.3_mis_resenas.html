@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StyleFlow — Mis Reseñas</title>
+  <link rel="stylesheet" href="../styles.css">
+  <style>
+    .review-card { background:var(--bg-card); border:1px solid var(--border); padding:1.25rem; margin-bottom:0.75rem; }
+    .review-header { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:0.75rem; flex-wrap:wrap; gap:0.4rem; }
+    .review-store  { font-family:'Playfair Display',serif; font-size:1rem; font-weight:600; }
+    .review-date   { font-size:0.75rem; color:var(--text-muted); }
+    .stars-edit    { color:var(--terra); font-size:1.1rem; cursor:pointer; }
+    .star-edit-btn { background:none; border:none; cursor:pointer; font-size:1.2rem; color:var(--border); transition:color 0.15s; padding:0; }
+    .star-edit-btn.active { color:#f5a623; }
+    .review-comment { font-size:0.88rem; color:var(--text-muted); line-height:1.6; }
+    .review-footer  { display:flex; justify-content:flex-end; gap:0.5rem; margin-top:0.85rem; padding-top:0.75rem; border-top:1px solid var(--border-soft); }
+
+    /* Edit inline */
+    .edit-form { display:none; margin-top:0.75rem; }
+    .edit-form.show { display:block; }
+
+    /* Stats */
+    .stats-row { display:grid; grid-template-columns:repeat(3,1fr); gap:1rem; margin-bottom:1.75rem; }
+    @media(max-width:600px){ .stats-row{ grid-template-columns:1fr; } }
+    .stat-card { background:var(--bg-card); border:1px solid var(--border); padding:1rem; }
+    .stat-label { font-size:0.68rem; font-weight:600; text-transform:uppercase; letter-spacing:0.1em; color:var(--text-muted); margin-bottom:0.3rem; }
+    .stat-value { font-family:'Playfair Display',serif; font-size:1.4rem; font-weight:600; }
+
+    .toast { position:fixed; bottom:2rem; right:2rem; background:var(--success); color:#fff; padding:0.75rem 1.25rem; border-radius:2px; font-size:0.85rem; font-weight:500; opacity:0; transform:translateY(10px); transition:all 0.3s; z-index:200; }
+    .toast.show { opacity:1; transform:translateY(0); }
+  </style>
+</head>
+<body>
+<nav class="navbar">
+  <a class="navbar-brand" href="../modulo2/2.1_catalogo.html">Style<span>Flow</span></a>
+  <ul class="navbar-links">
+    <li><a href="../modulo3/3.5_mis_ordenes.html">Mis órdenes</a></li>
+    <li><a href="7.3_mis_resenas.html" class="active">Mis reseñas</a></li>
+    <li><a href="7.1_calificar.html">+ Calificar</a></li>
+  </ul>
+</nav>
+<div class="loading-overlay" id="loading"><div class="spinner"></div></div>
+<div class="toast" id="toast"></div>
+
+<div class="container page-wrapper">
+  <div class="page-header">
+    <div class="eyebrow">Módulo 7 · Interfaz 7.3</div>
+    <h1>Mis Reseñas</h1>
+    <p>Calificaciones que has dejado a los vendedores</p>
+  </div>
+
+  <div class="stats-row">
+    <div class="stat-card"><div class="stat-label">Total reseñas</div><div class="stat-value" id="sv_total">—</div></div>
+    <div class="stat-card"><div class="stat-label">Promedio dado</div><div class="stat-value" id="sv_prom" style="color:var(--terra)">—</div></div>
+    <div class="stat-card"><div class="stat-label">Pendientes de calificar</div><div class="stat-value" id="sv_pend">—</div></div>
+  </div>
+
+  <div id="reviewList"></div>
+  <div class="empty-state" id="emptyState" style="display:none">
+    <div class="empty-icon">⭐</div><h3>Sin reseñas aún</h3>
+    <p>Cuando recibas una orden podrás calificar al vendedor.</p>
+    <a href="7.1_calificar.html" class="btn btn-terra">Calificar ahora</a>
+  </div>
+  <div class="pagination" id="pagination"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../config.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const loading = s => $('loading').classList.toggle('show', s);
+const stars = n => '★'.repeat(n)+'☆'.repeat(5-n);
+
+let all=[], PAGE_SIZE=10, page=1;
+function showToast(msg,ok=true){ const t=$('toast'); t.textContent=msg; t.style.background=ok?'var(--success)':'var(--danger)'; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2500); }
+
+async function getComprador(){
+  const { data:{user} } = await sb.auth.getUser();
+  if(user){ const { data } = await sb.from('usuario').select('id_usuario').eq('auth_id',user.id).single(); return data?.id_usuario; }
+  const { data } = await sb.from('comprador').select('id_usuario').limit(1).single();
+  return data?.id_usuario;
+}
+
+async function loadResenas(idComp){
+  loading(true);
+  const { data } = await sb.from('calificacion')
+    .select('id_calificacion,puntuacion,comentario,fecha,id_orden,id_vendedor,vendedor:id_vendedor(nombre_tienda)')
+    .eq('id_comprador',idComp).order('fecha',{ascending:false});
+  loading(false);
+  all=data||[];
+  // Stats
+  $('sv_total').textContent=all.length;
+  $('sv_prom').textContent=all.length?( all.reduce((s,c)=>s+c.puntuacion,0)/all.length ).toFixed(1):'—';
+  // Pendientes: órdenes ENTREGADO sin calificación
+  const { data:ords } = await sb.from('orden').select('id_orden').eq('id_comprador',idComp).eq('estado','ENTREGADO');
+  const califIds=new Set(all.map(c=>c.id_orden));
+  $('sv_pend').textContent=(ords||[]).filter(o=>!califIds.has(o.id_orden)).length;
+  renderList();
+}
+
+function renderList(){
+  if(!all.length){ $('reviewList').innerHTML=''; $('emptyState').style.display='block'; $('pagination').innerHTML=''; return; }
+  $('emptyState').style.display='none';
+  const start=(page-1)*PAGE_SIZE; const paged=all.slice(start,start+PAGE_SIZE);
+  $('reviewList').innerHTML=paged.map(c=>{
+    const tienda=c.vendedor?.nombre_tienda||'—';
+    const fecha=new Date(c.fecha).toLocaleDateString('es-MX',{day:'2-digit',month:'long',year:'numeric'});
+    return `<div class="review-card" id="rc_${c.id_calificacion}">
+      <div class="review-header">
+        <div>
+          <div class="review-store">${tienda}</div>
+          <div style="color:var(--terra);font-size:1rem;margin-top:2px">${stars(c.puntuacion)} <span style="font-size:0.78rem;color:var(--text-muted)">${c.puntuacion}/5</span></div>
+        </div>
+        <div class="review-date">${fecha}</div>
+      </div>
+      ${c.comentario?`<div class="review-comment">"${c.comentario}"</div>`:'<div class="review-comment text-muted" style="font-style:italic">Sin comentario.</div>'}
+
+      <div class="edit-form" id="ef_${c.id_calificacion}">
+        <div style="display:flex;gap:0.25rem;margin-bottom:0.5rem">
+          ${[1,2,3,4,5].map(n=>`<button class="star-edit-btn ${n<=c.puntuacion?'active':''}" data-id="${c.id_calificacion}" data-val="${n}" onclick="setEditStar('${c.id_calificacion}',${n})">★</button>`).join('')}
+        </div>
+        <textarea class="form-control" id="ec_${c.id_calificacion}" rows="2" style="margin-bottom:0.5rem">${c.comentario||''}</textarea>
+        <div style="display:flex;gap:0.5rem">
+          <button class="btn btn-primary btn-sm" onclick="guardarEdicion('${c.id_calificacion}')">Guardar</button>
+          <button class="btn btn-ghost btn-sm" onclick="toggleEdit('${c.id_calificacion}',false)">Cancelar</button>
+        </div>
+      </div>
+
+      <div class="review-footer">
+        <a href="7.2_resenas_vendedor.html?id_vendedor=${c.id_vendedor}" class="btn btn-ghost btn-sm">Ver tienda</a>
+        <button class="btn btn-outline btn-sm" onclick="toggleEdit('${c.id_calificacion}',true)">Editar</button>
+      </div>
+    </div>`;
+  }).join('');
+  renderPagination(all.length);
+}
+
+const editStars={};
+function setEditStar(id,val){
+  editStars[id]=val;
+  document.querySelectorAll(`[data-id="${id}"]`).forEach(b=>b.classList.toggle('active',parseInt(b.dataset.val)<=val));
+}
+function toggleEdit(id,show){ $(`ef_${id}`).classList.toggle('show',show); }
+
+async function guardarEdicion(id){
+  const c=all.find(x=>x.id_calificacion===id); if(!c)return;
+  const pun=editStars[id]||c.puntuacion;
+  const com=$(`ec_${id}`).value.trim()||null;
+  const { error }=await sb.from('calificacion').update({puntuacion:pun,comentario:com}).eq('id_calificacion',id);
+  if(error){ showToast('Error: '+error.message,false); return; }
+  c.puntuacion=pun; c.comentario=com;
+  renderList(); showToast('✓ Reseña actualizada');
+}
+
+function renderPagination(total){ const pages=Math.ceil(total/PAGE_SIZE); const pg=$('pagination'); if(pages<=1){pg.innerHTML='';return;} let html=`<button class="page-btn" onclick="goPage(${page-1})" ${page===1?'disabled':''}>‹</button>`; for(let i=1;i<=pages;i++)html+=`<button class="page-btn ${i===page?'active':''}" onclick="goPage(${i})">${i}</button>`; html+=`<button class="page-btn" onclick="goPage(${page+1})" ${page===pages?'disabled':''}>›</button>`; pg.innerHTML=html; }
+function goPage(n){ page=n; renderList(); window.scrollTo({top:0,behavior:'smooth'}); }
+
+(async()=>{ loading(true); const c=await getComprador(); await loadResenas(c); loading(false); })();
+</script>
+</body>
+</html>

@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <!-- Viewport correcto para móvil -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- Preconectar a Bunny Fonts para reducir latencia -->
+  <link rel="preconnect" href="https://fonts.bunny.net" crossorigin>
+  <title>StyleFlow — Moda que te define</title>
+  <!-- Cargar CSS compartido (único, no duplicado por módulo) -->
+  <link rel="stylesheet" href="StyleFlow/styles.css">
+  <style>
+    /* ── Hero ────────────────────────────────────────────── */
+    .hero {
+      min-height: calc(100vh - var(--nav-h));
+      display: grid;
+      grid-template-columns: 1fr;
+    }
+    @media(min-width:860px){
+      .hero { grid-template-columns: 1fr 1fr; overflow:hidden; }
+    }
+
+    .hero-content {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 3rem 1.25rem 3.5rem;
+      align-items: center;
+      text-align: center;
+    }
+    @media(min-width:640px){ .hero-content{ padding:3.5rem 2.5rem; } }
+    @media(min-width:860px){
+      .hero-content{
+        padding: 5rem 4rem 5rem 5rem;
+        align-items: flex-start;
+        text-align: left;
+      }
+    }
+
+    .hero-eyebrow {
+      font-size: 0.72rem; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.22em;
+      color: var(--terra); margin-bottom: 1.25rem;
+    }
+    .hero-title {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(2rem, 7vw, 4rem);
+      font-weight: 700; line-height: 1.1;
+      letter-spacing: 0.01em; margin-bottom: 1.25rem;
+    }
+    .hero-title em { font-style: italic; color: var(--terra); }
+    .hero-desc {
+      font-size: clamp(0.9rem, 2.5vw, 1rem);
+      color: var(--text-muted);
+      line-height: 1.7; max-width: 420px; margin-bottom: 2rem;
+    }
+    .hero-actions { display:flex; gap:0.75rem; flex-wrap:wrap; justify-content:center; }
+    @media(min-width:860px){ .hero-actions { justify-content:flex-start; } }
+
+    /* En móvil los botones ocupan todo el ancho */
+    @media(max-width:480px){
+      .hero-actions { flex-direction:column; width:100%; }
+      .hero-actions .btn { width:100%; justify-content:center; }
+    }
+
+    .hero-trust {
+      margin-top: 2.5rem;
+      display: flex; align-items: center; gap: 1.25rem;
+      justify-content: center;
+    }
+    @media(min-width:860px){ .hero-trust{ justify-content:flex-start; } }
+    .trust-avatars { display:flex; }
+    .trust-avatar {
+      width:34px; height:34px; border-radius:50%;
+      border:2px solid var(--bg); margin-right:-8px;
+      background:var(--bg-img); display:flex; align-items:center;
+      justify-content:center; font-size:0.68rem; font-weight:700; color:var(--terra-dark);
+    }
+    .trust-text { font-size:0.82rem; color:var(--text-muted); line-height:1.4; }
+    .trust-text strong { color:var(--text); font-weight:600; }
+
+    /* ── Hero visual ─────────────────────────────────────── */
+    .hero-visual {
+      background: var(--text);
+      position: relative; overflow: hidden;
+      display: none; /* oculto en móvil por defecto */
+      align-items: center; justify-content: center;
+      min-height: 420px;
+    }
+    @media(min-width:860px){ .hero-visual { display:flex; } }
+
+    .hero-visual::before {
+      content:''; position:absolute;
+      width:500px; height:500px; border-radius:50%;
+      border:80px solid rgba(196,110,67,0.12);
+      top:-120px; right:-120px;
+    }
+    .hero-visual::after {
+      content:''; position:absolute;
+      width:300px; height:300px; border-radius:50%;
+      border:50px solid rgba(206,191,166,0.07);
+      bottom:80px; left:-80px;
+    }
+
+    /* Floating product cards */
+    .float-card {
+      background:var(--bg-card); border:1px solid var(--border-soft);
+      border-radius:4px; padding:0.75rem; position:absolute;
+      box-shadow:var(--shadow-lg);
+      transition:transform 0.35s ease;
+    }
+    .float-card:nth-child(1){ top:10%; left:5%; width:150px; transform:rotate(-3deg); }
+    .float-card:nth-child(2){ top:12%; right:4%; width:148px; transform:rotate(2.5deg); }
+    .float-card:nth-child(3){ bottom:18%; left:12%; width:145px; transform:rotate(1deg); }
+    .float-card:nth-child(4){ bottom:12%; right:8%; width:150px; transform:rotate(-2deg); }
+    .float-card:hover { transform:rotate(0deg) translateY(-8px) !important; }
+    .fc-img {
+      width:100%; aspect-ratio:3/4;
+      background:var(--bg-img); border-radius:2px; margin-bottom:0.6rem;
+      display:flex; align-items:center; justify-content:center;
+    }
+    .fc-img-inner { font-size:2rem; opacity:0.4; }
+    .fc-label { font-size:0.68rem; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.1em; }
+    .fc-price { font-size:0.85rem; font-weight:600; color:var(--text); margin-top:0.15rem; }
+    .fc-badge {
+      position:absolute; top:0.5rem; right:0.5rem;
+      background:var(--terra); color:#fff;
+      font-size:0.58rem; font-weight:700;
+      text-transform:uppercase; letter-spacing:0.1em;
+      padding:2px 6px; border-radius:1px;
+    }
+
+    .hero-brand-mark { position:relative; z-index:2; text-align:center; }
+    .brand-circle {
+      width:88px; height:88px; border-radius:50%; background:var(--terra);
+      display:flex; align-items:center; justify-content:center; margin:0 auto;
+      box-shadow:0 0 0 14px rgba(196,110,67,0.15);
+    }
+    .brand-circle-icon { font-size:2.2rem; }
+    .brand-name {
+      font-family:'Playfair Display',serif; font-size:1.05rem;
+      font-weight:700; color:#fff; margin-top:0.9rem; letter-spacing:0.06em;
+    }
+    .brand-name span { color:var(--terra); }
+
+    /* ── Features strip ──────────────────────────────────── */
+    .features { background:var(--text); padding:1.5rem 0; }
+    .features-inner {
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap:1rem;
+      max-width:1160px; margin:0 auto; padding:0 1.25rem;
+    }
+    @media(min-width:640px){ .features-inner{ padding:0 2rem; gap:1.25rem; } }
+    @media(min-width:900px){
+      .features-inner{
+        display:flex; justify-content:space-around;
+      }
+    }
+    .feature-item { display:flex; align-items:center; gap:0.75rem; color:rgba(255,255,255,0.7); font-size:0.82rem; font-weight:500; }
+    .feature-icon {
+      width:36px; height:36px; border-radius:50%;
+      background:rgba(255,255,255,0.07);
+      display:flex; align-items:center; justify-content:center; font-size:1rem; flex-shrink:0;
+    }
+
+    /* ── Sections ────────────────────────────────────────── */
+    .section { padding:3.5rem 0; }
+    @media(min-width:768px){ .section{ padding:5rem 0; } }
+    .section-header { text-align:center; margin-bottom:2.5rem; }
+    @media(min-width:768px){ .section-header{ margin-bottom:3rem; } }
+    .section-eyebrow { font-size:0.72rem; font-weight:600; text-transform:uppercase; letter-spacing:0.2em; color:var(--terra); margin-bottom:0.6rem; }
+    .section-title { font-family:'Playfair Display',serif; font-size:clamp(1.5rem,4vw,2rem); font-weight:600; line-height:1.2; }
+    .section-title em { font-style:italic; color:var(--terra); }
+
+    /* Categories */
+    .cat-grid {
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap:0.85rem;
+    }
+    @media(min-width:640px){ .cat-grid{ gap:1.25rem; } }
+    @media(min-width:900px){ .cat-grid{ grid-template-columns:repeat(4,1fr); } }
+    .cat-card {
+      background:var(--bg-card); border:1px solid var(--border);
+      padding:1.5rem 1rem; text-align:center;
+      cursor:pointer; transition:all 0.3s ease;
+      text-decoration:none; color:inherit; display:block;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+    @media(min-width:640px){ .cat-card{ padding:2rem 1.5rem; } }
+    @media(hover:hover){ .cat-card:hover { border-color:var(--terra); transform:translateY(-4px); box-shadow:var(--shadow); } }
+    .cat-icon { font-size:1.75rem; margin-bottom:0.6rem; display:block; }
+    @media(min-width:640px){ .cat-icon{ font-size:2rem; margin-bottom:0.75rem; } }
+    .cat-name { font-family:'Playfair Display',serif; font-size:0.9rem; font-weight:600; margin-bottom:0.25rem; }
+    @media(min-width:640px){ .cat-name{ font-size:1rem; } }
+    .cat-count { font-size:0.72rem; color:var(--text-muted); }
+
+    /* CTA */
+    .cta-section { background:var(--text); padding:3.5rem 1.25rem; text-align:center; }
+    @media(min-width:640px){ .cta-section{ padding:5rem 2rem; } }
+    .cta-title { font-family:'Playfair Display',serif; font-size:clamp(1.6rem,5vw,2.6rem); font-weight:700; color:#fff; margin-bottom:1rem; }
+    .cta-title em { font-style:italic; color:var(--terra); }
+    .cta-desc { color:rgba(255,255,255,0.6); font-size:0.95rem; max-width:480px; margin:0 auto 2rem; line-height:1.7; }
+    .cta-actions { display:flex; gap:0.75rem; justify-content:center; flex-wrap:wrap; }
+    @media(max-width:480px){
+      .cta-actions { flex-direction:column; align-items:stretch; }
+      .cta-actions .btn { justify-content:center; }
+    }
+    .btn-light { background:#fff; color:var(--text); }
+    .btn-light:hover { background:var(--bg-soft); transform:translateY(-1px); }
+    .btn-outline-light { background:transparent; color:#fff; border:1.5px solid rgba(255,255,255,0.3); }
+    .btn-outline-light:hover { border-color:#fff; background:rgba(255,255,255,0.08); }
+
+    /* Footer */
+    .footer {
+      background:var(--bg-soft); border-top:1px solid var(--border);
+      padding:2rem 1.25rem; text-align:center;
+    }
+    @media(min-width:640px){ .footer{ padding:2.5rem 2rem; } }
+    .footer-brand { font-family:'Playfair Display',serif; font-size:1.1rem; font-weight:700; margin-bottom:0.5rem; }
+    .footer-brand span { color:var(--terra); }
+    .footer-text { font-size:0.8rem; color:var(--text-muted); }
+    .footer-links { display:flex; gap:1rem; justify-content:center; margin-top:1rem; flex-wrap:wrap; }
+    @media(min-width:480px){ .footer-links{ gap:1.5rem; } }
+    .footer-links a { font-size:0.78rem; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.1em; transition:color 0.2s; padding:0.25rem 0; }
+    .footer-links a:hover { color:var(--terra); }
+  </style>
+</head>
+<body>
+
+  <!-- Navbar con hamburger -->
+  <nav class="navbar">
+    <a class="navbar-brand" href="index.html">Style<span>Flow</span></a>
+
+    <!-- Botón hamburger (solo visible en móvil vía CSS) -->
+    <button class="navbar-toggle" id="navToggle" aria-label="Abrir menú" aria-expanded="false" aria-controls="navLinks">
+      <span></span>
+      <span></span>
+      <span></span>
+    </button>
+
+    <ul class="navbar-links" id="navLinks" role="list">
+      <li><a href="StyleFlow/modulo2/2.1_catalogo.html">Catálogo</a></li>
+      <li><a href="StyleFlow/modulo1/1.2_login.html">Iniciar sesión</a></li>
+      <li><a href="StyleFlow/modulo1/1.1_registro.html" class="btn btn-terra btn-sm" style="border-radius:2px;">Registrarse</a></li>
+    </ul>
+  </nav>
+
+  <!-- Hero -->
+  <section class="hero">
+    <div class="hero-content">
+      <p class="hero-eyebrow">✦ Nueva colección 2025</p>
+      <h1 class="hero-title">
+        Moda que<br>
+        te <em>define,</em><br>
+        sin límites.
+      </h1>
+      <p class="hero-desc">
+        Descubre piezas únicas de vendedores independientes. Compra, vende y conecta
+        con una comunidad apasionada por el estilo auténtico.
+      </p>
+      <div class="hero-actions">
+        <a href="StyleFlow/modulo2/2.1_catalogo.html" class="btn btn-primary btn-lg">Explorar catálogo</a>
+        <a href="StyleFlow/modulo1/1.1_registro.html" class="btn btn-outline btn-lg">Vender ahora</a>
+      </div>
+      <div class="hero-trust">
+        <div class="trust-avatars">
+          <div class="trust-avatar">MA</div>
+          <div class="trust-avatar">LR</div>
+          <div class="trust-avatar">CS</div>
+          <div class="trust-avatar">PV</div>
+        </div>
+        <p class="trust-text">
+          <strong>+2,400 compradores</strong><br>
+          ya confían en StyleFlow
+        </p>
+      </div>
+    </div>
+
+    <!-- Panel visual derecho (solo desktop) -->
+    <div class="hero-visual">
+      <div class="float-card">
+        <div class="fc-img"><span class="fc-img-inner">👗</span></div>
+        <div class="fc-label">Vestidos</div>
+        <div class="fc-price">$649 MXN</div>
+        <span class="fc-badge">Nuevo</span>
+      </div>
+      <div class="float-card">
+        <div class="fc-img"><span class="fc-img-inner">👟</span></div>
+        <div class="fc-label">Calzado</div>
+        <div class="fc-price">$1,200 MXN</div>
+      </div>
+      <div class="float-card">
+        <div class="fc-img"><span class="fc-img-inner">👜</span></div>
+        <div class="fc-label">Accesorios</div>
+        <div class="fc-price">$380 MXN</div>
+        <span class="fc-badge">−20%</span>
+      </div>
+      <div class="float-card">
+        <div class="fc-img"><span class="fc-img-inner">🧥</span></div>
+        <div class="fc-label">Outerwear</div>
+        <div class="fc-price">$1,850 MXN</div>
+      </div>
+      <div class="hero-brand-mark">
+        <div class="brand-circle">
+          <span class="brand-circle-icon">✦</span>
+        </div>
+        <p class="brand-name">Style<span>Flow</span></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Features strip -->
+  <div class="features">
+    <div class="features-inner">
+      <div class="feature-item">
+        <div class="feature-icon">🚚</div>
+        <span>Envío a todo México</span>
+      </div>
+      <div class="feature-item">
+        <div class="feature-icon">🔒</div>
+        <span>Pago 100% seguro</span>
+      </div>
+      <div class="feature-item">
+        <div class="feature-icon">↩️</div>
+        <span>Devoluciones fáciles</span>
+      </div>
+      <div class="feature-item">
+        <div class="feature-icon">⭐</div>
+        <span>Vendedores verificados</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Categorías -->
+  <section class="section">
+    <div class="container">
+      <div class="section-header">
+        <p class="section-eyebrow">Explora por categoría</p>
+        <h2 class="section-title">Todo lo que<br>necesitas, en un <em>lugar</em></h2>
+      </div>
+      <div class="cat-grid">
+        <a href="StyleFlow/modulo2/2.1_catalogo.html" class="cat-card">
+          <span class="cat-icon">👗</span>
+          <p class="cat-name">Vestidos</p>
+          <p class="cat-count">342 artículos</p>
+        </a>
+        <a href="StyleFlow/modulo2/2.1_catalogo.html" class="cat-card">
+          <span class="cat-icon">👟</span>
+          <p class="cat-name">Calzado</p>
+          <p class="cat-count">218 artículos</p>
+        </a>
+        <a href="StyleFlow/modulo2/2.1_catalogo.html" class="cat-card">
+          <span class="cat-icon">👜</span>
+          <p class="cat-name">Accesorios</p>
+          <p class="cat-count">189 artículos</p>
+        </a>
+        <a href="StyleFlow/modulo2/2.1_catalogo.html" class="cat-card">
+          <span class="cat-icon">🧥</span>
+          <p class="cat-name">Outerwear</p>
+          <p class="cat-count">97 artículos</p>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- CTA -->
+  <section class="cta-section">
+    <p class="section-eyebrow" style="color:var(--terra);">¿Tienes piezas únicas?</p>
+    <h2 class="cta-title">Empieza a <em>vender</em><br>en StyleFlow hoy</h2>
+    <p class="cta-desc">
+      Crea tu tienda en minutos y conecta con miles de compradores apasionados por la moda independiente.
+    </p>
+    <div class="cta-actions">
+      <a href="StyleFlow/modulo1/1.1_registro.html" class="btn btn-light btn-lg">Crear cuenta gratis</a>
+      <a href="StyleFlow/modulo1/1.2_login.html" class="btn btn-outline-light btn-lg">Ya tengo cuenta</a>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <p class="footer-brand">Style<span>Flow</span></p>
+    <p class="footer-text">Moda independiente · Hecho en México</p>
+    <nav class="footer-links" aria-label="Footer">
+      <a href="StyleFlow/modulo2/2.1_catalogo.html">Catálogo</a>
+      <a href="StyleFlow/modulo1/1.1_registro.html">Registro</a>
+      <a href="StyleFlow/modulo1/1.2_login.html">Iniciar sesión</a>
+      <a href="StyleFlow/modulo3/3.1_carrito.html">Carrito</a>
+    </nav>
+  </footer>
+
+  <!-- JS: Hamburger menu (inline mínimo, sin dependencias) -->
+  <script>
+    (function(){
+      var toggle = document.getElementById('navToggle');
+      var links  = document.getElementById('navLinks');
+      if (!toggle || !links) return;
+
+      toggle.addEventListener('click', function(){
+        var isOpen = links.classList.toggle('open');
+        toggle.classList.toggle('open', isOpen);
+        toggle.setAttribute('aria-expanded', isOpen);
+        // Bloquear scroll del body cuando el menú está abierto
+        document.body.style.overflow = isOpen ? 'hidden' : '';
+      });
+
+      // Cerrar al hacer clic en un enlace
+      links.querySelectorAll('a').forEach(function(a){
+        a.addEventListener('click', function(){
+          links.classList.remove('open');
+          toggle.classList.remove('open');
+          toggle.setAttribute('aria-expanded', 'false');
+          document.body.style.overflow = '';
+        });
+      });
+
+      // Cerrar al hacer clic fuera
+      document.addEventListener('click', function(e){
+        if (!toggle.contains(e.target) && !links.contains(e.target)){
+          links.classList.remove('open');
+          toggle.classList.remove('open');
+          toggle.setAttribute('aria-expanded', 'false');
+          document.body.style.overflow = '';
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StyleFlow — Panel de Pagos (Admin)</title>
+  <link rel="stylesheet" href="../styles.css">
+  <style>
+    /* KPI cards */
+    .kpi-row {
+      display:grid; grid-template-columns:repeat(4,1fr);
+      gap:1rem; margin-bottom:2rem;
+    }
+    @media(max-width:700px){ .kpi-row{ grid-template-columns:1fr 1fr; } }
+    .kpi-card {
+      background:var(--bg-card); border:1px solid var(--border); padding:1.1rem 1.25rem;
+    }
+    .kpi-label { font-size:0.68rem; font-weight:600; text-transform:uppercase; letter-spacing:0.12em; color:var(--text-muted); margin-bottom:0.3rem; }
+    .kpi-value { font-family:'Playfair Display',serif; font-size:1.5rem; font-weight:600; line-height:1; }
+    .kpi-sub   { font-size:0.72rem; color:var(--text-muted); margin-top:0.2rem; }
+
+    /* Toolbar */
+    .toolbar {
+      display:flex; gap:0.75rem; flex-wrap:wrap;
+      align-items:center; margin-bottom:1.25rem;
+    }
+    .toolbar .sw { position:relative; flex:1; min-width:180px; }
+    .toolbar .sw input {
+      width:100%; background:var(--bg-card);
+      border:1.5px solid var(--border); border-radius:2px;
+      padding:0.55rem 0.9rem 0.55rem 2.1rem; font-size:0.88rem; color:var(--text);
+    }
+    .toolbar .sw input:focus{ border-color:var(--text); outline:none; }
+    .si { position:absolute; left:0.65rem; top:50%; transform:translateY(-50%); color:var(--text-muted); font-size:0.85rem; }
+
+    /* Status badges */
+    .s-PENDIENTE    { background:rgba(196,110,67,0.12); color:var(--terra-dark); }
+    .s-PROCESADO    { background:rgba(45,106,79,0.12);  color:var(--success); }
+    .s-FALLIDO      { background:rgba(155,34,38,0.1);   color:var(--danger); }
+    .s-REEMBOLSADO  { background:rgba(41,130,189,0.12); color:#1a6a9a; }
+
+    /* Inline edit estado */
+    .estado-select {
+      padding:3px 24px 3px 8px; font-size:0.78rem; font-weight:500;
+      border:1.5px solid var(--border); border-radius:2px;
+      background:var(--bg-soft); color:var(--text);
+      cursor:pointer; appearance:none;
+      background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%235d5854' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+      background-repeat:no-repeat; background-position:right 0.4rem center;
+    }
+    .estado-select:focus{ outline:none; border-color:var(--text); }
+
+    /* Modal de detalle */
+    .modal-bg {
+      position:fixed; inset:0;
+      background:rgba(12,48,27,0.35); z-index:300;
+      display:flex; align-items:center; justify-content:center;
+      opacity:0; pointer-events:none; transition:opacity 0.25s;
+    }
+    .modal-bg.show { opacity:1; pointer-events:all; }
+    .modal {
+      background:var(--bg-card); border:1px solid var(--border);
+      padding:2rem; width:100%; max-width:480px;
+      transform:translateY(16px); transition:transform 0.25s;
+      max-height:90vh; overflow-y:auto;
+    }
+    .modal-bg.show .modal { transform:translateY(0); }
+    .modal-title {
+      font-family:'Playfair Display',serif; font-size:1.2rem; font-weight:600;
+      margin-bottom:1.25rem; display:flex; justify-content:space-between; align-items:center;
+    }
+    .btn-close-modal {
+      background:none; border:none; cursor:pointer;
+      color:var(--text-muted); font-size:1.2rem; line-height:1;
+    }
+    .modal-row {
+      display:flex; justify-content:space-between;
+      font-size:0.85rem; padding:0.55rem 0;
+      border-bottom:1px solid var(--border-soft);
+    }
+    .modal-row:last-child{ border-bottom:none; }
+    .modal-row .k { color:var(--text-muted); }
+    .modal-row .v { font-weight:600; }
+
+    /* Toast */
+    .toast {
+      position:fixed; bottom:2rem; right:2rem;
+      background:var(--text); color:#fff;
+      padding:0.75rem 1.25rem; border-radius:2px;
+      font-size:0.85rem; font-weight:500;
+      opacity:0; transform:translateY(10px);
+      transition:all 0.3s; z-index:400;
+    }
+    .toast.show { opacity:1; transform:translateY(0); }
+
+    /* Export button */
+    .export-row { display:flex; justify-content:flex-end; margin-bottom:0.75rem; gap:0.5rem; }
+
+    /* Amount range filter */
+    .amount-row { display:flex; gap:0.5rem; align-items:center; }
+    .amount-row input { width:100px; }
+    .amount-row span  { color:var(--text-muted); font-size:0.82rem; }
+  </style>
+</head>
+<body>
+
+<nav class="navbar">
+  <a class="navbar-brand" href="../modulo2/2.1_catalogo.html">Style<span>Flow</span></a>
+  <ul class="navbar-links">
+    <li><a href="../modulo2/2.1_catalogo.html">Catálogo</a></li>
+    <li><a href="4.3_panel_admin.html" class="active">Panel de pagos</a></li>
+  </ul>
+</nav>
+
+<div class="loading-overlay" id="loading"><div class="spinner"></div></div>
+<div class="toast" id="toast"></div>
+
+<!-- Modal detalle pago -->
+<div class="modal-bg" id="modalBg" onclick="closeModal(event)">
+  <div class="modal">
+    <div class="modal-title">
+      Detalle del pago
+      <button class="btn-close-modal" onclick="cerrarModal()">✕</button>
+    </div>
+    <div id="modalContent"></div>
+    <div style="margin-top:1.25rem">
+      <div class="form-label">Cambiar estado manualmente</div>
+      <div style="display:flex;gap:0.75rem;margin-top:0.5rem">
+        <select class="form-control" id="modalEstadoSelect">
+          <option value="">— Seleccionar —</option>
+          <option value="PENDIENTE">Pendiente</option>
+          <option value="PROCESADO">Procesado</option>
+          <option value="FALLIDO">Fallido</option>
+          <option value="REEMBOLSADO">Reembolsado</option>
+        </select>
+        <button class="btn btn-terra btn-sm" onclick="aplicarCambioModal()">Aplicar</button>
+      </div>
+      <p class="text-small text-muted mt-1">Solo para casos de soporte. El cambio queda registrado.</p>
+    </div>
+  </div>
+</div>
+
+<div class="container page-wrapper">
+
+  <div class="page-header">
+    <div class="eyebrow">Módulo 4 · Interfaz 4.3 · Administrador</div>
+    <h1>Panel de Pagos</h1>
+    <p>Monitoreo, conciliación y soporte de todas las transacciones</p>
+  </div>
+
+  <!-- KPIs -->
+  <div class="kpi-row">
+    <div class="kpi-card">
+      <div class="kpi-label">Total procesado</div>
+      <div class="kpi-value" id="kpiTotal">—</div>
+      <div class="kpi-sub" id="kpiTotalSub">—</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Pendientes</div>
+      <div class="kpi-value" id="kpiPend" style="color:var(--terra)">—</div>
+      <div class="kpi-sub" id="kpiPendMonto">—</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Fallidos</div>
+      <div class="kpi-value" id="kpiFail" style="color:var(--danger)">—</div>
+      <div class="kpi-sub" id="kpiFailMonto">—</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Reembolsos</div>
+      <div class="kpi-value" id="kpiRefund" style="color:#1a6a9a">—</div>
+      <div class="kpi-sub" id="kpiRefundMonto">—</div>
+    </div>
+  </div>
+
+  <!-- Toolbar de filtros -->
+  <div class="toolbar">
+    <div class="sw">
+      <span class="si">🔍</span>
+      <input type="text" id="searchInput" placeholder="Buscar por referencia o ID de orden…">
+    </div>
+    <select class="form-control" id="estadoFilter" style="width:auto">
+      <option value="">Todos los estados</option>
+      <option value="PENDIENTE">Pendiente</option>
+      <option value="PROCESADO">Procesado</option>
+      <option value="FALLIDO">Fallido</option>
+      <option value="REEMBOLSADO">Reembolsado</option>
+    </select>
+    <select class="form-control" id="metodoFilter" style="width:auto">
+      <option value="">Todos los métodos</option>
+      <option value="TARJETA">Tarjeta</option>
+      <option value="TRANSFERENCIA">SPEI</option>
+      <option value="PAYPAL">PayPal</option>
+      <option value="EFECTIVO">Efectivo</option>
+    </select>
+    <input type="date" id="fechaDesde" class="form-control" style="width:auto">
+    <input type="date" id="fechaHasta" class="form-control" style="width:auto">
+  </div>
+
+  <!-- Filtro por monto -->
+  <div class="amount-row" style="margin-bottom:1rem">
+    <span class="text-small text-muted">Monto:</span>
+    <input type="number" id="montoMin" class="form-control" placeholder="Mín" min="0">
+    <span class="text-small text-muted">—</span>
+    <input type="number" id="montoMax" class="form-control" placeholder="Máx" min="0">
+  </div>
+
+  <!-- Exportar -->
+  <div class="export-row">
+    <span class="text-small text-muted" id="resultCount">—</span>
+    <button class="btn btn-outline btn-sm" onclick="exportCSV()">↓ Exportar CSV</button>
+  </div>
+
+  <!-- Tabla -->
+  <div class="table-wrap">
+    <table id="pagoTable">
+      <thead>
+        <tr>
+          <th>Orden</th>
+          <th>Método</th>
+          <th>Monto</th>
+          <th>Estado</th>
+          <th>Referencia</th>
+          <th>Fecha</th>
+          <th>Cambiar estado</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="tableBody">
+        <tr><td colspan="8" style="text-align:center;padding:3rem;color:var(--text-muted)">Cargando…</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="empty-state" id="emptyState" style="display:none">
+    <div class="empty-icon">💳</div>
+    <h3>Sin transacciones</h3>
+    <p>No hay pagos que coincidan con los filtros seleccionados.</p>
+  </div>
+
+  <div class="pagination" id="pagination"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../config.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const loading = s => $('loading').classList.toggle('show', s);
+const fmt = n => '$' + Number(n).toLocaleString('es-MX',{minimumFractionDigits:2});
+
+let allPagos   = [];
+const PAGE_SIZE= 20;
+let currentPage= 1;
+let estadoF='', metodoF='', searchF='', fechaD='', fechaH='', montoMin=null, montoMax=null;
+let modalPagoId = null;
+
+const METODO_ICON = { TARJETA:'💳', TRANSFERENCIA:'🏦', PAYPAL:'🅿', EFECTIVO:'💵' };
+const METODO_LABEL= { TARJETA:'Tarjeta', TRANSFERENCIA:'SPEI', PAYPAL:'PayPal', EFECTIVO:'Efectivo' };
+
+function showToast(msg, ok=true){
+  const t=$('toast'); t.textContent=msg;
+  t.style.background=ok?'var(--success)':'var(--danger)';
+  t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2500);
+}
+
+// ── Cargar todos los pagos ──────────────────────────────────
+async function loadPagos(){
+  loading(true);
+  const { data, error } = await sb.from('pago')
+    .select('id_pago, id_orden, metodo, monto, moneda, referencia, estado, fecha_pago')
+    .order('fecha_pago', { ascending:false });
+  loading(false);
+  if(error){ console.error(error); return; }
+  allPagos = data || [];
+  updateKPIs();
+  renderTable();
+}
+
+// ── KPIs ────────────────────────────────────────────────────
+function updateKPIs(){
+  const proc    = allPagos.filter(p=>p.estado==='PROCESADO');
+  const pend    = allPagos.filter(p=>p.estado==='PENDIENTE');
+  const fail    = allPagos.filter(p=>p.estado==='FALLIDO');
+  const refund  = allPagos.filter(p=>p.estado==='REEMBOLSADO');
+
+  const sum = arr => arr.reduce((s,p)=>s+Number(p.monto||0),0);
+
+  $('kpiTotal').textContent    = fmt(sum(proc));
+  $('kpiTotalSub').textContent = `${proc.length} transacciones`;
+  $('kpiPend').textContent     = pend.length;
+  $('kpiPendMonto').textContent= fmt(sum(pend));
+  $('kpiFail').textContent     = fail.length;
+  $('kpiFailMonto').textContent= fmt(sum(fail));
+  $('kpiRefund').textContent   = refund.length;
+  $('kpiRefundMonto').textContent=fmt(sum(refund));
+}
+
+// ── Filtrar ─────────────────────────────────────────────────
+function filtered(){
+  return allPagos.filter(p=>{
+    if(estadoF  && p.estado  !== estadoF)  return false;
+    if(metodoF  && p.metodo  !== metodoF)  return false;
+    if(searchF  && !( (p.referencia||'').toLowerCase().includes(searchF) ||
+                      (p.id_orden||'').toLowerCase().includes(searchF) ) ) return false;
+    if(fechaD   && new Date(p.fecha_pago) < new Date(fechaD))           return false;
+    if(fechaH   && new Date(p.fecha_pago) > new Date(fechaH+'T23:59:59')) return false;
+    if(montoMin && Number(p.monto) < montoMin)                          return false;
+    if(montoMax && Number(p.monto) > montoMax)                          return false;
+    return true;
+  });
+}
+
+// ── Renderizar tabla ────────────────────────────────────────
+function renderTable(){
+  const data   = filtered();
+  const tbody  = $('tableBody');
+  $('resultCount').textContent = `${data.length} transacción${data.length!==1?'es':''}`;
+
+  if(data.length===0){
+    $('pagoTable').style.display='none';
+    $('emptyState').style.display='block';
+    $('pagination').innerHTML=''; return;
+  }
+  $('pagoTable').style.display='table';
+  $('emptyState').style.display='none';
+
+  const start=(currentPage-1)*PAGE_SIZE;
+  const paged=data.slice(start,start+PAGE_SIZE);
+
+  tbody.innerHTML=paged.map(p=>{
+    const icon  = METODO_ICON[p.metodo]  || '💰';
+    const label = METODO_LABEL[p.metodo] || p.metodo;
+    const fecha = p.fecha_pago
+      ? new Date(p.fecha_pago).toLocaleDateString('es-MX',{day:'2-digit',month:'short',year:'numeric'})
+      : '—';
+    const shortRef  = p.referencia ? p.referencia.substring(0,14) : 'N/A';
+    const shortOrden= (p.id_orden||'').substring(0,8).toUpperCase();
+
+    return `<tr id="row_${p.id_pago}">
+      <td><span style="font-family:monospace;font-size:0.75rem"># ${shortOrden}</span></td>
+      <td><span style="display:flex;align-items:center;gap:4px">${icon} ${label}</span></td>
+      <td style="font-weight:600">${fmt(p.monto)}</td>
+      <td><span class="badge s-${p.estado}">${p.estado}</span></td>
+      <td style="font-family:monospace;font-size:0.75rem">${shortRef}</td>
+      <td style="font-size:0.78rem;white-space:nowrap">${fecha}</td>
+      <td>
+        <select class="estado-select" onchange="cambiarEstado('${p.id_pago}','${p.id_orden}',this.value,this)">
+          <option value="">Cambiar a…</option>
+          ${['PENDIENTE','PROCESADO','FALLIDO','REEMBOLSADO']
+            .filter(e=>e!==p.estado)
+            .map(e=>`<option value="${e}">${e}</option>`).join('')}
+        </select>
+      </td>
+      <td>
+        <button class="btn-icon" onclick="abrirModal('${p.id_pago}')" title="Detalle">👁</button>
+      </td>
+    </tr>`;
+  }).join('');
+
+  renderPagination(data.length);
+}
+
+// ── Cambiar estado desde tabla ──────────────────────────────
+async function cambiarEstado(idPago, idOrden, nuevoEstado, sel){
+  if(!nuevoEstado){ return; }
+  const { error } = await sb.from('pago').update({estado:nuevoEstado}).eq('id_pago',idPago);
+  if(error){ showToast('Error: '+error.message,false); sel.value=''; return; }
+
+  // Si procesado → actualizar orden a CONFIRMADO
+  if(nuevoEstado==='PROCESADO'){
+    await sb.from('orden').update({estado:'CONFIRMADO'}).eq('id_orden',idOrden);
+  }
+
+  const p = allPagos.find(x=>x.id_pago===idPago);
+  if(p) p.estado=nuevoEstado;
+
+  updateKPIs();
+  renderTable();
+  showToast(`✓ Estado actualizado a ${nuevoEstado}`);
+}
+
+// ── Modal detalle ───────────────────────────────────────────
+function abrirModal(idPago){
+  const p = allPagos.find(x=>x.id_pago===idPago);
+  if(!p) return;
+  modalPagoId = idPago;
+
+  const rows = [
+    ['ID pago',   p.id_pago],
+    ['Orden',     p.id_orden],
+    ['Método',    (METODO_ICON[p.metodo]||'')+ ' ' + (METODO_LABEL[p.metodo]||p.metodo)],
+    ['Monto',     fmt(p.monto)],
+    ['Moneda',    p.moneda||'MXN'],
+    ['Estado',    `<span class="badge s-${p.estado}">${p.estado}</span>`],
+    ['Referencia',p.referencia||'N/A'],
+    ['Fecha',     p.fecha_pago?new Date(p.fecha_pago).toLocaleString('es-MX',{day:'2-digit',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'}):'—']
+  ];
+
+  $('modalContent').innerHTML = rows.map(([k,v])=>
+    `<div class="modal-row"><span class="k">${k}</span><span class="v" style="font-family:${k==='ID pago'||k==='Orden'||k==='Referencia'?'monospace':'inherit'};font-size:${k==='ID pago'||k==='Orden'?'0.72rem':'0.85rem'}">${v}</span></div>`
+  ).join('');
+
+  $('modalEstadoSelect').value='';
+  $('modalBg').classList.add('show');
+}
+
+async function aplicarCambioModal(){
+  const nuevoEstado=$('modalEstadoSelect').value;
+  if(!nuevoEstado||!modalPagoId) return;
+  const p=allPagos.find(x=>x.id_pago===modalPagoId);
+  if(!p) return;
+  await cambiarEstado(modalPagoId, p.id_orden, nuevoEstado, {value:'',});
+  cerrarModal();
+}
+
+function cerrarModal(){ $('modalBg').classList.remove('show'); }
+function closeModal(e){ if(e.target===$('modalBg')) cerrarModal(); }
+
+// ── Export CSV ──────────────────────────────────────────────
+function exportCSV(){
+  const data=filtered();
+  const header='ID Pago,ID Orden,Método,Monto,Moneda,Estado,Referencia,Fecha\n';
+  const rows=data.map(p=>
+    [p.id_pago,p.id_orden,p.metodo,p.monto,p.moneda||'MXN',p.estado,p.referencia||'',p.fecha_pago||''].join(',')
+  ).join('\n');
+  const blob=new Blob([header+rows],{type:'text/csv'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url; a.download='styleflow_pagos.csv'; a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ── Paginación ──────────────────────────────────────────────
+function renderPagination(total){
+  const pages=Math.ceil(total/PAGE_SIZE);
+  const pg=$('pagination');
+  if(pages<=1){ pg.innerHTML=''; return; }
+  let html=`<button class="page-btn" onclick="goPage(${currentPage-1})" ${currentPage===1?'disabled':''}>‹</button>`;
+  for(let i=1;i<=pages;i++) html+=`<button class="page-btn ${i===currentPage?'active':''}" onclick="goPage(${i})">${i}</button>`;
+  html+=`<button class="page-btn" onclick="goPage(${currentPage+1})" ${currentPage===pages?'disabled':''}>›</button>`;
+  pg.innerHTML=html;
+}
+function goPage(n){ currentPage=n; renderTable(); window.scrollTo({top:0,behavior:'smooth'}); }
+
+// ── Eventos de filtros ──────────────────────────────────────
+$('estadoFilter').addEventListener('change',e=>{ estadoF=e.target.value; currentPage=1; renderTable(); });
+$('metodoFilter').addEventListener('change',e=>{ metodoF=e.target.value; currentPage=1; renderTable(); });
+$('fechaDesde').addEventListener('change',e=>{ fechaD=e.target.value; currentPage=1; renderTable(); });
+$('fechaHasta').addEventListener('change',e=>{ fechaH=e.target.value; currentPage=1; renderTable(); });
+$('montoMin').addEventListener('change',e=>{ montoMin=e.target.value?Number(e.target.value):null; currentPage=1; renderTable(); });
+$('montoMax').addEventListener('change',e=>{ montoMax=e.target.value?Number(e.target.value):null; currentPage=1; renderTable(); });
+
+let st;
+$('searchInput').addEventListener('input',e=>{
+  clearTimeout(st);
+  st=setTimeout(()=>{ searchF=e.target.value.trim().toLowerCase(); currentPage=1; renderTable(); },350);
+});
+
+// ── Init ────────────────────────────────────────────────────
+loadPagos();
+</script>
+</body>
+</html>

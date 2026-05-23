@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StyleFlow — Panel de Calificaciones (Admin)</title>
+  <link rel="stylesheet" href="../styles.css">
+  <style>
+    .kpi-row { display:grid; grid-template-columns:repeat(4,1fr); gap:1rem; margin-bottom:2rem; }
+    @media(max-width:700px){ .kpi-row{ grid-template-columns:1fr 1fr; } }
+    .kpi-card { background:var(--bg-card); border:1px solid var(--border); padding:1rem 1.25rem; }
+    .kpi-label { font-size:0.68rem; font-weight:600; text-transform:uppercase; letter-spacing:0.12em; color:var(--text-muted); margin-bottom:0.3rem; }
+    .kpi-value { font-family:'Playfair Display',serif; font-size:1.4rem; font-weight:600; }
+    .toolbar { display:flex; gap:0.75rem; flex-wrap:wrap; align-items:center; margin-bottom:1.25rem; }
+    .sw { position:relative; flex:1; min-width:180px; }
+    .sw input { width:100%; background:var(--bg-card); border:1.5px solid var(--border); border-radius:2px; padding:0.55rem 0.9rem 0.55rem 2.1rem; font-size:0.88rem; color:var(--text); }
+    .sw input:focus { border-color:var(--text); outline:none; }
+    .si { position:absolute; left:0.65rem; top:50%; transform:translateY(-50%); color:var(--text-muted); font-size:0.85rem; }
+    .toast { position:fixed; bottom:2rem; right:2rem; background:var(--danger); color:#fff; padding:0.75rem 1.25rem; border-radius:2px; font-size:0.85rem; font-weight:500; opacity:0; transform:translateY(10px); transition:all 0.3s; z-index:200; }
+    .toast.show { opacity:1; transform:translateY(0); }
+    .top-actions { display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem; }
+    .stars-cell { color:var(--terra); font-size:0.9rem; }
+  </style>
+</head>
+<body>
+<nav class="navbar">
+  <a class="navbar-brand" href="../modulo2/2.1_catalogo.html">Style<span>Flow</span></a>
+  <ul class="navbar-links">
+    <li><a href="7.4_panel_admin.html" class="active">Panel calificaciones</a></li>
+  </ul>
+</nav>
+<div class="loading-overlay" id="loading"><div class="spinner"></div></div>
+<div class="toast" id="toast"></div>
+
+<div class="container page-wrapper">
+  <div class="page-header">
+    <div class="eyebrow">Módulo 7 · Interfaz 7.4 · Administrador</div>
+    <h1>Panel de Calificaciones</h1>
+    <p>Filtra, modera y elimina calificaciones que violen políticas</p>
+  </div>
+
+  <div class="kpi-row">
+    <div class="kpi-card"><div class="kpi-label">Total</div><div class="kpi-value" id="kv_total">—</div></div>
+    <div class="kpi-card"><div class="kpi-label">Promedio global</div><div class="kpi-value" id="kv_prom" style="color:var(--terra)">—</div></div>
+    <div class="kpi-card"><div class="kpi-label">Calificación 1★</div><div class="kpi-value" id="kv_bajas" style="color:var(--danger)">—</div></div>
+    <div class="kpi-card"><div class="kpi-label">Calificación 5★</div><div class="kpi-value" id="kv_altas" style="color:var(--success)">—</div></div>
+  </div>
+
+  <div class="toolbar">
+    <div class="sw"><span class="si">🔍</span><input type="text" id="searchInput" placeholder="Buscar vendedor, comprador, comentario…"></div>
+    <select class="form-control" id="estrellaFilter" style="width:auto">
+      <option value="">Todas las estrellas</option>
+      <option value="1">1★</option><option value="2">2★</option><option value="3">3★</option>
+      <option value="4">4★</option><option value="5">5★</option>
+    </select>
+    <input type="date" id="fechaDesde" class="form-control" style="width:auto">
+    <input type="date" id="fechaHasta" class="form-control" style="width:auto">
+  </div>
+
+  <div class="top-actions">
+    <span class="text-small text-muted" id="resultCount">—</span>
+    <button class="btn btn-outline btn-sm" onclick="exportCSV()">↓ CSV</button>
+  </div>
+
+  <div class="table-wrap">
+    <table id="calTable">
+      <thead><tr><th>Vendedor</th><th>Comprador</th><th>Puntuación</th><th>Comentario</th><th>Fecha</th><th>Orden</th><th>Eliminar</th></tr></thead>
+      <tbody id="tableBody"><tr><td colspan="7" style="text-align:center;padding:3rem;color:var(--text-muted)">Cargando…</td></tr></tbody>
+    </table>
+  </div>
+  <div class="empty-state" id="emptyState" style="display:none"><div class="empty-icon">⭐</div><h3>Sin resultados</h3></div>
+  <div class="pagination" id="pagination"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../config.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const loading = s => $('loading').classList.toggle('show', s);
+const stars = n => '★'.repeat(n)+'☆'.repeat(5-n);
+const fmtDate = d => d?new Date(d).toLocaleDateString('es-MX',{day:'2-digit',month:'short',year:'numeric'}):'—';
+
+let all=[], PAGE_SIZE=20, page=1, estrellaF='', searchF='', fechaD='', fechaH='';
+
+function showToast(msg,ok=true){ const t=$('toast'); t.textContent=msg; t.style.background=ok?'var(--success)':'var(--danger)'; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2500); }
+
+async function loadAll(){
+  loading(true);
+  const { data } = await sb.from('calificacion')
+    .select('id_calificacion,puntuacion,comentario,fecha,id_orden,vendedor:id_vendedor(nombre_tienda),comprador:id_comprador(usuario:id_usuario(nombre))')
+    .order('fecha',{ascending:false});
+  loading(false);
+  all=data||[];
+  updateKPIs(); renderTable();
+}
+
+function updateKPIs(){
+  $('kv_total').textContent=all.length;
+  $('kv_prom').textContent=all.length?(all.reduce((s,c)=>s+c.puntuacion,0)/all.length).toFixed(2):'—';
+  $('kv_bajas').textContent=all.filter(c=>c.puntuacion===1).length;
+  $('kv_altas').textContent=all.filter(c=>c.puntuacion===5).length;
+}
+
+function filtered(){ return all.filter(c=>{
+  if(estrellaF&&c.puntuacion!==parseInt(estrellaF))return false;
+  if(searchF){
+    const haystack=[(c.vendedor?.nombre_tienda||''),(c.comprador?.usuario?.nombre||''),(c.comentario||'')].join(' ').toLowerCase();
+    if(!haystack.includes(searchF))return false;
+  }
+  if(fechaD&&new Date(c.fecha)<new Date(fechaD))return false;
+  if(fechaH&&new Date(c.fecha)>new Date(fechaH+'T23:59:59'))return false;
+  return true;
+}); }
+
+function renderTable(){
+  const data=filtered();
+  $('resultCount').textContent=`${data.length} calificación${data.length!==1?'es':''}`;
+  if(!data.length){ $('calTable').style.display='none'; $('emptyState').style.display='block'; $('pagination').innerHTML=''; return; }
+  $('calTable').style.display='table'; $('emptyState').style.display='none';
+  const start=(page-1)*PAGE_SIZE; const paged=data.slice(start,start+PAGE_SIZE);
+  $('tableBody').innerHTML=paged.map(c=>`<tr id="row_${c.id_calificacion}">
+    <td style="font-weight:500;font-size:0.85rem">${c.vendedor?.nombre_tienda||'—'}</td>
+    <td style="font-size:0.82rem">${c.comprador?.usuario?.nombre||'—'}</td>
+    <td><span class="stars-cell">${stars(c.puntuacion)}</span> <span style="font-size:0.75rem;color:var(--text-muted)">${c.puntuacion}/5</span></td>
+    <td style="font-size:0.82rem;color:var(--text-muted);max-width:200px">${c.comentario?`"${c.comentario.substring(0,60)}${c.comentario.length>60?'…':''}"`:'-'}</td>
+    <td style="font-size:0.78rem;white-space:nowrap">${fmtDate(c.fecha)}</td>
+    <td style="font-family:monospace;font-size:0.72rem"># ${(c.id_orden||'').substring(0,8).toUpperCase()}</td>
+    <td>
+      <button class="btn-icon danger" onclick="eliminarCalificacion('${c.id_calificacion}','${c.id_vendedor||''}')" title="Eliminar">🗑</button>
+    </td>
+  </tr>`).join('');
+  renderPagination(data.length);
+}
+
+async function eliminarCalificacion(id, idVendedor){
+  if(!confirm('¿Eliminar esta calificación? Esta acción recalculará el promedio del vendedor.'))return;
+  const { error }=await sb.from('calificacion').delete().eq('id_calificacion',id);
+  if(error){ showToast('Error: '+error.message,false); return; }
+  all=all.filter(c=>c.id_calificacion!==id);
+  updateKPIs(); renderTable(); showToast('✓ Calificación eliminada. Promedio recalculado.',true);
+}
+
+function exportCSV(){
+  const data=filtered();
+  const h='ID,Vendedor,Comprador,Puntuacion,Comentario,Fecha,Orden\n';
+  const rows=data.map(c=>[c.id_calificacion,(c.vendedor?.nombre_tienda||''),(c.comprador?.usuario?.nombre||''),c.puntuacion,(c.comentario||'').replace(/,/g,';'),c.fecha||'',c.id_orden||''].join(',')).join('\n');
+  const blob=new Blob([h+rows],{type:'text/csv'}); const url=URL.createObjectURL(blob);
+  const a=document.createElement('a'); a.href=url; a.download='calificaciones.csv'; a.click(); URL.revokeObjectURL(url);
+}
+
+function renderPagination(total){ const pages=Math.ceil(total/PAGE_SIZE); const pg=$('pagination'); if(pages<=1){pg.innerHTML='';return;} let html=`<button class="page-btn" onclick="goPage(${page-1})" ${page===1?'disabled':''}>‹</button>`; for(let i=1;i<=pages;i++)html+=`<button class="page-btn ${i===page?'active':''}" onclick="goPage(${i})">${i}</button>`; html+=`<button class="page-btn" onclick="goPage(${page+1})" ${page===pages?'disabled':''}>›</button>`; pg.innerHTML=html; }
+function goPage(n){ page=n; renderTable(); window.scrollTo({top:0,behavior:'smooth'}); }
+
+$('estrellaFilter').addEventListener('change',e=>{ estrellaF=e.target.value; page=1; renderTable(); });
+$('fechaDesde').addEventListener('change',e=>{ fechaD=e.target.value; page=1; renderTable(); });
+$('fechaHasta').addEventListener('change',e=>{ fechaH=e.target.value; page=1; renderTable(); });
+let st; $('searchInput').addEventListener('input',e=>{ clearTimeout(st); st=setTimeout(()=>{ searchF=e.target.value.trim().toLowerCase(); page=1; renderTable(); },350); });
+
+loadAll();
+</script>
+</body>
+</html>

@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StyleFlow — Crear Envío</title>
+  <link rel="stylesheet" href="../styles.css">
+  <style>
+    .create-layout {
+      display: grid;
+      grid-template-columns: 1fr 320px;
+      gap: 2rem;
+      align-items: start;
+    }
+    @media(max-width:860px){ .create-layout{ grid-template-columns:1fr; } }
+
+    .form-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      padding: 1.75rem;
+      margin-bottom: 1rem;
+    }
+    .form-card-title {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.1rem; font-weight: 600;
+      margin-bottom: 1.25rem;
+      padding-bottom: 0.75rem;
+      border-bottom: 1px solid var(--border-soft);
+    }
+
+    /* Orden info card */
+    .orden-info-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      padding: 1.5rem;
+      position: sticky;
+      top: 80px;
+    }
+    .orden-info-title {
+      font-family: 'Playfair Display', serif;
+      font-size: 1rem; font-weight: 600;
+      margin-bottom: 1rem;
+      padding-bottom: 0.6rem;
+      border-bottom: 1px solid var(--border-soft);
+    }
+    .info-row {
+      display: flex; justify-content: space-between;
+      font-size: 0.82rem; margin-bottom: 0.5rem;
+      color: var(--text-muted);
+    }
+    .info-row .v { font-weight: 600; color: var(--text); }
+
+    /* Transportista selector */
+    .carrier-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.6rem;
+      margin-bottom: 1rem;
+    }
+    @media(max-width:500px){ .carrier-grid{ grid-template-columns:1fr 1fr; } }
+    .carrier-card {
+      border: 2px solid var(--border);
+      padding: 0.75rem 0.5rem;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      background: var(--bg-card);
+    }
+    .carrier-card:hover { border-color: var(--text-muted); }
+    .carrier-card.selected {
+      border-color: var(--text);
+      background: rgba(12,48,27,0.04);
+    }
+    .carrier-icon  { font-size: 1.5rem; margin-bottom: 0.3rem; }
+    .carrier-label { font-size: 0.75rem; font-weight: 600; }
+
+    /* Preview dirección */
+    .addr-preview {
+      background: var(--bg-soft);
+      border: 1px solid var(--border);
+      padding: 0.85rem 1rem;
+      font-size: 0.85rem;
+      line-height: 1.6;
+      color: var(--text-muted);
+    }
+    .addr-preview strong { color: var(--text); }
+
+    /* Peso visual */
+    .weight-input-wrap { position: relative; }
+    .weight-unit {
+      position: absolute; right: 0.75rem; top: 50%;
+      transform: translateY(-50%);
+      font-size: 0.78rem; font-weight: 600;
+      color: var(--text-muted); pointer-events: none;
+    }
+
+    /* Productos en la orden */
+    .order-items-list { margin-top: 0.5rem; }
+    .order-item-mini {
+      display: flex; align-items: center; gap: 0.6rem;
+      padding: 0.5rem 0;
+      border-bottom: 1px solid var(--border-soft);
+      font-size: 0.82rem;
+    }
+    .order-item-mini:last-child { border-bottom: none; }
+    .oi-img { width: 36px; height: 44px; object-fit: cover; border: 1px solid var(--border); flex-shrink: 0; }
+    .oi-ph  { width: 36px; height: 44px; background: var(--bg-img); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 0.9rem; flex-shrink: 0; }
+    .oi-name { font-weight: 500; flex: 1; line-height: 1.3; }
+    .oi-qty  { color: var(--text-muted); white-space: nowrap; }
+
+    /* Success */
+    .success-box {
+      background: rgba(45,106,79,0.06);
+      border: 1px solid rgba(45,106,79,0.2);
+      padding: 2rem; text-align: center;
+      display: none;
+    }
+    .success-box.show { display: block; }
+    .success-box h3 { font-family:'Playfair Display',serif; font-size:1.3rem; margin-bottom:0.5rem; }
+    .guia-chip {
+      display: inline-block;
+      font-family: monospace; font-size: 1rem; font-weight: 700;
+      background: var(--bg-card); border: 1px solid var(--border);
+      padding: 6px 16px; letter-spacing: 0.1em; margin: 0.75rem 0;
+    }
+  </style>
+</head>
+<body>
+
+<nav class="navbar">
+  <a class="navbar-brand" href="../modulo2/2.1_catalogo.html">Style<span>Flow</span></a>
+  <ul class="navbar-links">
+    <li><a href="../modulo3/3.7_ordenes_vendedor.html">Mis órdenes</a></li>
+    <li><a href="5.1_crear_envio.html" class="active">Crear envío</a></li>
+    <li><a href="5.4_panel_envios.html">Panel de envíos</a></li>
+  </ul>
+</nav>
+
+<div class="loading-overlay" id="loading"><div class="spinner"></div></div>
+
+<div class="container page-wrapper">
+
+  <div class="page-header">
+    <div class="eyebrow">Módulo 5 · Interfaz 5.1</div>
+    <h1>Crear Envío</h1>
+    <p>Registra los datos de envío para una orden confirmada</p>
+  </div>
+
+  <div class="alert" id="alertMsg"></div>
+
+  <!-- Selector de orden (si no viene por URL) -->
+  <div id="ordenSelector" style="margin-bottom:1.5rem;display:none">
+    <label class="form-label">Seleccionar orden confirmada</label>
+    <select class="form-control" id="ordenSelect" onchange="onOrdenChange()" style="max-width:480px">
+      <option value="">— Elige una orden —</option>
+    </select>
+  </div>
+
+  <!-- Pantalla de éxito -->
+  <div class="success-box" id="successBox">
+    <div style="font-size:2.5rem;margin-bottom:0.75rem">📦</div>
+    <h3>¡Envío registrado!</h3>
+    <p class="text-muted text-small">Número de guía</p>
+    <div class="guia-chip" id="guiaChip">—</div>
+    <p class="text-muted text-small" id="successTransportista"></p>
+    <div style="display:flex;gap:0.75rem;justify-content:center;flex-wrap:wrap;margin-top:1.25rem">
+      <a href="5.4_panel_envios.html" class="btn btn-primary">Ver todos los envíos</a>
+      <a href="5.2_actualizar_envio.html" class="btn btn-outline" id="btnActualizarNew">Actualizar estado</a>
+    </div>
+  </div>
+
+  <!-- Layout del formulario -->
+  <div class="create-layout" id="formLayout">
+
+    <!-- ── Formulario ──────────────────────────────────── -->
+    <div>
+
+      <!-- Transportista -->
+      <div class="form-card">
+        <div class="form-card-title">Transportista</div>
+        <div class="carrier-grid">
+          <div class="carrier-card selected" id="carrier_DHL"      onclick="selectCarrier('DHL')">
+            <div class="carrier-icon">🟡</div><div class="carrier-label">DHL</div>
+          </div>
+          <div class="carrier-card" id="carrier_FedEx"    onclick="selectCarrier('FedEx')">
+            <div class="carrier-icon">🟠</div><div class="carrier-label">FedEx</div>
+          </div>
+          <div class="carrier-card" id="carrier_Estafeta" onclick="selectCarrier('Estafeta')">
+            <div class="carrier-icon">🔵</div><div class="carrier-label">Estafeta</div>
+          </div>
+          <div class="carrier-card" id="carrier_Redpack"  onclick="selectCarrier('Redpack')">
+            <div class="carrier-icon">🔴</div><div class="carrier-label">Redpack</div>
+          </div>
+          <div class="carrier-card" id="carrier_UPS"      onclick="selectCarrier('UPS')">
+            <div class="carrier-icon">🟤</div><div class="carrier-label">UPS</div>
+          </div>
+          <div class="carrier-card" id="carrier_Otro"     onclick="selectCarrier('Otro')">
+            <div class="carrier-icon">📦</div><div class="carrier-label">Otro</div>
+          </div>
+        </div>
+        <div id="otroCarrierWrap" style="display:none">
+          <input type="text" id="otroCarrierInput" class="form-control" placeholder="Nombre del transportista">
+        </div>
+      </div>
+
+      <!-- Datos del envío -->
+      <div class="form-card">
+        <div class="form-card-title">Datos del envío</div>
+
+        <div class="form-group">
+          <label class="form-label">Número de guía *</label>
+          <input type="text" id="f_guia" class="form-control"
+                 placeholder="Ej: 1234567890"
+                 style="text-transform:uppercase;font-family:monospace">
+        </div>
+
+        <div class="grid-2">
+          <div class="form-group">
+            <label class="form-label">Fecha estimada de entrega</label>
+            <input type="date" id="f_estimada" class="form-control">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Peso del paquete</label>
+            <div class="weight-input-wrap">
+              <input type="number" id="f_peso" class="form-control"
+                     placeholder="0.00" min="0" step="0.1" style="padding-right:2.5rem">
+              <span class="weight-unit">kg</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Observaciones <span class="text-small text-muted">(opcional)</span></label>
+          <textarea id="f_observaciones" class="form-control" rows="2"
+                    placeholder="Instrucciones especiales, fragile, etc."></textarea>
+        </div>
+      </div>
+
+      <!-- Dirección de entrega -->
+      <div class="form-card">
+        <div class="form-card-title">Dirección de entrega</div>
+        <div class="addr-preview" id="addrPreview">
+          <span class="text-muted">Selecciona una orden para ver la dirección.</span>
+        </div>
+      </div>
+
+      <button class="btn btn-terra btn-lg" id="btnCrear"
+              style="width:100%;justify-content:center"
+              onclick="crearEnvio()">
+        Registrar envío
+      </button>
+    </div>
+
+    <!-- ── Sidebar orden ────────────────────────────────── -->
+    <div class="orden-info-card">
+      <div class="orden-info-title">Información de la orden</div>
+
+      <div id="ordenInfoContent">
+        <p class="text-small text-muted">Sin orden seleccionada.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../config.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const loading = s => $('loading').classList.toggle('show', s);
+const fmt = n => '$' + Number(n).toLocaleString('es-MX',{minimumFractionDigits:2});
+
+let ID_VENDEDOR  = null;
+let ID_ORDEN     = null;
+let selectedDir  = null;
+let carrier      = 'DHL';
+let ordenesDisp  = [];
+
+function showAlert(msg, type='danger'){
+  const el=$('alertMsg'); el.className=`alert alert-${type} show`; el.textContent=msg;
+  setTimeout(()=>el.classList.remove('show'),5000);
+}
+
+// ── Obtener vendedor ────────────────────────────────────────
+async function getVendedor(){
+  const { data:{user} } = await sb.auth.getUser();
+  if(user){
+    const { data } = await sb.from('usuario').select('id_usuario').eq('auth_id',user.id).single();
+    return data?.id_usuario;
+  }
+  const { data } = await sb.from('vendedor').select('id_usuario').limit(1).single();
+  return data?.id_usuario;
+}
+
+// ── Seleccionar transportista ───────────────────────────────
+function selectCarrier(name){
+  carrier = name;
+  document.querySelectorAll('.carrier-card').forEach(c=>c.classList.remove('selected'));
+  $(`carrier_${name}`)?.classList.add('selected');
+  $('otroCarrierWrap').style.display = name==='Otro' ? 'block' : 'none';
+}
+
+// ── Cargar órdenes del vendedor sin envío aún ───────────────
+async function loadOrdenes(){
+  // Obtener SKUs del vendedor
+  const { data:skus } = await sb.from('sku_variante')
+    .select('id_sku, producto!inner(id_vendedor)')
+    .eq('producto.id_vendedor', ID_VENDEDOR);
+  const skuIds = (skus||[]).map(s=>s.id_sku);
+  if(!skuIds.length) return;
+
+  // Detalles → IDs de orden
+  const { data:dets } = await sb.from('detalle_orden')
+    .select('id_orden').in('id_sku', skuIds);
+  const ordenIds = [...new Set((dets||[]).map(d=>d.id_orden))];
+  if(!ordenIds.length) return;
+
+  // Órdenes CONFIRMADO sin envío
+  const { data:ordenes } = await sb.from('orden')
+    .select('id_orden, total_final, fecha_creacion, id_direccion')
+    .in('id_orden', ordenIds)
+    .in('estado', ['CONFIRMADO','EN_PREPARACION'])
+    .order('fecha_creacion',{ascending:false});
+
+  // Filtrar las que ya tienen envío
+  const { data:envios } = await sb.from('envio').select('id_orden').in('id_orden', ordenIds);
+  const conEnvio = new Set((envios||[]).map(e=>e.id_orden));
+
+  ordenesDisp = (ordenes||[]).filter(o=>!conEnvio.has(o.id_orden));
+}
+
+// ── Poblar select de órdenes ────────────────────────────────
+function populateOrdenSelect(){
+  const sel = $('ordenSelect');
+  ordenesDisp.forEach(o=>{
+    const opt=document.createElement('option');
+    opt.value=o.id_orden;
+    const fecha=new Date(o.fecha_creacion).toLocaleDateString('es-MX',{day:'2-digit',month:'short'});
+    opt.textContent=`# ${o.id_orden.substring(0,8).toUpperCase()} — ${fecha} — ${fmt(o.total_final)}`;
+    sel.appendChild(opt);
+  });
+}
+
+// ── Al cambiar orden en el selector ─────────────────────────
+async function onOrdenChange(){
+  ID_ORDEN = $('ordenSelect').value;
+  if(!ID_ORDEN){ return; }
+  await loadOrdenInfo(ID_ORDEN);
+}
+
+// ── Cargar info de la orden ─────────────────────────────────
+async function loadOrdenInfo(id){
+  const { data:orden } = await sb.from('orden')
+    .select(`
+      id_orden, total_final, subtotal, costo_envio, estado, fecha_creacion,
+      id_direccion,
+      detalle_orden(
+        cantidad,
+        sku_variante( talla, color, producto(nombre, imagen_producto(url,orden)) )
+      )
+    `)
+    .eq('id_orden', id)
+    .single();
+
+  if(!orden){ showAlert('Orden no encontrada.'); return; }
+
+  // Sidebar info
+  const fecha=new Date(orden.fecha_creacion).toLocaleDateString('es-MX',{day:'2-digit',month:'long',year:'numeric'});
+  const items=orden.detalle_orden||[];
+  const totalPiezas=items.reduce((s,d)=>s+d.cantidad,0);
+
+  $('ordenInfoContent').innerHTML=`
+    <div class="info-row"><span>ID</span><span class="v" style="font-family:monospace;font-size:0.75rem">${orden.id_orden.substring(0,8).toUpperCase()}</span></div>
+    <div class="info-row"><span>Fecha</span><span class="v">${fecha}</span></div>
+    <div class="info-row"><span>Estado</span><span class="v">${orden.estado}</span></div>
+    <div class="info-row"><span>Total</span><span class="v">${fmt(orden.total_final)}</span></div>
+    <div class="info-row"><span>Artículos</span><span class="v">${totalPiezas}</span></div>
+    <hr class="divider" style="margin:0.75rem 0">
+    <div class="form-label" style="margin-bottom:0.5rem">Productos</div>
+    <div class="order-items-list">
+      ${items.map(d=>{
+        const imgs=(d.sku_variante?.producto?.imagen_producto||[]).sort((a,b)=>a.orden-b.orden);
+        const url=imgs[0]?.url;
+        const nom=d.sku_variante?.producto?.nombre||'—';
+        const vars=[d.sku_variante?.talla&&`T:${d.sku_variante.talla}`,d.sku_variante?.color&&`C:${d.sku_variante.color}`].filter(Boolean).join(' ');
+        return `<div class="order-item-mini">
+          ${url?`<img class="oi-img" src="${url}" alt="" onerror="this.src=\'https://picsum.photos/seed/fallback/640/640\';this.onerror=null">`:`<div class="oi-ph">🌿</div>`}
+          <div class="oi-name">${nom} <span class="text-muted text-small">${vars}</span></div>
+          <div class="oi-qty">×${d.cantidad}</div>
+        </div>`;
+      }).join('')}
+    </div>`;
+
+  // Dirección
+  if(orden.id_direccion){
+    const { data:dir } = await sb.from('direccion')
+      .select('*').eq('id_direccion', orden.id_direccion).single();
+    selectedDir = dir;
+    if(dir){
+      $('addrPreview').innerHTML=`
+        <strong>${dir.calle}</strong><br>
+        ${dir.ciudad}, ${dir.estado} ${dir.codigo_postal}<br>
+        ${dir.pais}`;
+    }
+  }
+}
+
+// ── Generar número de guía aleatorio ───────────────────────
+function genGuia(carrier){
+  const prefix={DHL:'JD',FedEx:'FX',Estafeta:'ES',Redpack:'RP',UPS:'1Z'}[carrier]||'SF';
+  return prefix + Math.random().toString(36).substring(2,12).toUpperCase();
+}
+
+// ── Crear envío en BD ───────────────────────────────────────
+async function crearEnvio(){
+  if(!ID_ORDEN){ showAlert('Selecciona una orden.'); return; }
+
+  const transportista = carrier==='Otro'
+    ? $('otroCarrierInput').value.trim()
+    : carrier;
+  if(!transportista){ showAlert('Ingresa el nombre del transportista.'); return; }
+
+  let guia = $('f_guia').value.trim().toUpperCase();
+  if(!guia) guia = genGuia(carrier);
+
+  const peso    = parseFloat($('f_peso').value) || null;
+  const estimada= $('f_estimada').value || null;
+  const obs     = $('f_observaciones').value.trim() || null;
+
+  loading(true);
+  const { data, error } = await sb.from('envio').insert({
+    id_orden:       ID_ORDEN,
+    id_direccion:   selectedDir?.id_direccion || null,
+    numero_guia:    guia,
+    transportista,
+    estado_envio:   'PREPARANDO',
+    fecha_estimada: estimada,
+    peso_kg:        peso,
+    observaciones:  obs
+  }).select('id_envio').single();
+  loading(false);
+
+  if(error){ showAlert('Error: '+error.message); return; }
+
+  // Actualizar orden a EN_PREPARACION
+  await sb.from('orden').update({estado:'EN_PREPARACION'}).eq('id_orden',ID_ORDEN);
+
+  $('formLayout').style.display='none';
+  $('ordenSelector').style.display='none';
+  $('guiaChip').textContent=guia;
+  $('successTransportista').textContent=transportista;
+  $('btnActualizarNew').href=`5.2_actualizar_envio.html?id_envio=${data.id_envio}`;
+  $('successBox').classList.add('show');
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+// ── Init ────────────────────────────────────────────────────
+(async()=>{
+  loading(true);
+  ID_VENDEDOR = await getVendedor();
+
+  const params = new URLSearchParams(location.search);
+  ID_ORDEN = params.get('id_orden');
+
+  if(ID_ORDEN){
+    await loadOrdenInfo(ID_ORDEN);
+  } else {
+    await loadOrdenes();
+    if(ordenesDisp.length===0){
+      showAlert('No tienes órdenes confirmadas pendientes de envío.','info');
+    } else {
+      $('ordenSelector').style.display='block';
+      populateOrdenSelect();
+    }
+  }
+  loading(false);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StyleFlow — Mis Productos</title>
+  <link rel="stylesheet" href="../styles.css">
+  <style>
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+      flex-wrap: wrap;
+    }
+    .toolbar .search-wrap {
+      flex: 1;
+      min-width: 200px;
+      position: relative;
+    }
+    .toolbar .search-wrap input {
+      width: 100%;
+      background: var(--bg-card);
+      border: 1.5px solid var(--border);
+      border-radius: 2px;
+      padding: 0.55rem 0.9rem 0.55rem 2.2rem;
+      font-size: 0.88rem;
+      color: var(--text);
+    }
+    .toolbar .search-wrap input:focus { border-color: var(--text); outline: none; }
+    .search-icon-sm {
+      position: absolute; left: 0.65rem; top: 50%; transform: translateY(-50%);
+      color: var(--text-muted); font-size: 0.9rem; pointer-events: none;
+    }
+
+    /* Stats bar */
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1rem;
+      margin-bottom: 2rem;
+    }
+    @media(max-width:700px){ .stats-row{ grid-template-columns:1fr 1fr; } }
+    .stat-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      padding: 1rem 1.25rem;
+    }
+    .stat-label {
+      font-size: 0.7rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--text-muted);
+      margin-bottom: 0.35rem;
+    }
+    .stat-value {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.6rem;
+      font-weight: 600;
+      line-height: 1;
+    }
+    .stat-sub { font-size: 0.75rem; color: var(--text-muted); margin-top: 0.2rem; }
+
+    /* Producto row en tabla */
+    .product-thumb-sm {
+      width: 48px; height: 48px;
+      object-fit: cover;
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .product-thumb-placeholder {
+      width: 48px; height: 48px;
+      background: var(--bg-img);
+      border: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.2rem;
+      flex-shrink: 0;
+    }
+    .product-name-cell {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+    .product-name-text { font-weight: 500; font-size: 0.88rem; line-height: 1.3; }
+    .product-name-cat  { font-size: 0.72rem; color: var(--text-muted); }
+
+    /* Toggle activo */
+    .toggle-switch {
+      position: relative;
+      width: 38px; height: 22px;
+      cursor: pointer;
+    }
+    .toggle-switch input { display: none; }
+    .toggle-track {
+      position: absolute; inset: 0;
+      background: var(--border);
+      border-radius: 11px;
+      transition: background 0.2s;
+    }
+    .toggle-switch input:checked + .toggle-track { background: var(--success); }
+    .toggle-thumb {
+      position: absolute;
+      top: 3px; left: 3px;
+      width: 16px; height: 16px;
+      background: #fff;
+      border-radius: 50%;
+      transition: left 0.2s;
+    }
+    .toggle-switch input:checked ~ .toggle-thumb { left: 19px; }
+
+    /* Stock badge color */
+    .stock-ok    { color: var(--success); font-weight: 600; }
+    .stock-low   { color: var(--terra);   font-weight: 600; }
+    .stock-none  { color: var(--danger);  font-weight: 600; }
+
+    /* Action buttons en tabla */
+    .action-btns { display: flex; gap: 0.35rem; }
+    .btn-icon {
+      width: 30px; height: 30px;
+      border: 1.5px solid var(--border);
+      background: transparent;
+      border-radius: 2px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      display: flex; align-items: center; justify-content: center;
+      color: var(--text-muted);
+      transition: all 0.2s;
+    }
+    .btn-icon:hover { border-color: var(--text); color: var(--text); }
+    .btn-icon.danger:hover { border-color: var(--danger); color: var(--danger); }
+
+    /* Filter chips row */
+    .filter-row {
+      display: flex;
+      gap: 0.4rem;
+      margin-bottom: 1rem;
+      flex-wrap: wrap;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 2rem; right: 2rem;
+      background: var(--text);
+      color: #fff;
+      padding: 0.75rem 1.25rem;
+      border-radius: 2px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: all 0.3s;
+      z-index: 200;
+      max-width: 280px;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .toast.terra { background: var(--terra); }
+  </style>
+</head>
+<body>
+
+<nav class="navbar">
+  <a class="navbar-brand" href="2.1_catalogo.html">Style<span>Flow</span></a>
+  <ul class="navbar-links">
+    <li><a href="2.1_catalogo.html">Catálogo</a></li>
+    <li><a href="2.3_mis_productos.html" class="active">Mis productos</a></li>
+    <li><a href="2.4_publicar.html">Publicar</a></li>
+    <li><a href="2.6_categorias.html">Categorías</a></li>
+  </ul>
+</nav>
+
+<div class="loading-overlay" id="loading"><div class="spinner"></div></div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<div class="container page-wrapper">
+
+  <div class="page-header">
+    <div class="eyebrow">Módulo 2 · Interfaz 2.3</div>
+    <h1>Mis Productos</h1>
+    <p>Administra tu inventario — activa, edita o retira piezas de tu tienda</p>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats-row" id="statsRow">
+    <div class="stat-card">
+      <div class="stat-label">Total productos</div>
+      <div class="stat-value" id="statTotal">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Publicados</div>
+      <div class="stat-value" id="statActivos" style="color:var(--success)">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Stock crítico</div>
+      <div class="stat-value" id="statCritico" style="color:var(--terra)">—</div>
+      <div class="stat-sub">menos de 10 u.</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Sin stock</div>
+      <div class="stat-value" id="statSinStock" style="color:var(--danger)">—</div>
+    </div>
+  </div>
+
+  <!-- Toolbar -->
+  <div class="toolbar">
+    <div class="search-wrap">
+      <span class="search-icon-sm">🔍</span>
+      <input type="text" id="searchInput" placeholder="Buscar por nombre…">
+    </div>
+    <select class="form-control" id="tipoFilter" style="width:auto">
+      <option value="">Todos los tipos</option>
+      <option value="ROPA">Ropa</option>
+      <option value="CALZADO">Calzado</option>
+      <option value="ACCESORIO">Accesorio</option>
+      <option value="BELLEZA">Belleza</option>
+    </select>
+    <a href="2.4_publicar.html" class="btn btn-terra">+ Publicar producto</a>
+  </div>
+
+  <!-- Filtro activo/inactivo -->
+  <div class="filter-row">
+    <button class="filter-chip active" data-val="" onclick="setActivoFilter(this,'')">Todos</button>
+    <button class="filter-chip" data-val="true" onclick="setActivoFilter(this,'true')">✓ Publicados</button>
+    <button class="filter-chip" data-val="false" onclick="setActivoFilter(this,'false')">✕ Desactivados</button>
+  </div>
+
+  <!-- Alerta -->
+  <div class="alert" id="alertMsg"></div>
+
+  <!-- Tabla -->
+  <div class="table-wrap">
+    <table id="productsTable">
+      <thead>
+        <tr>
+          <th>Producto</th>
+          <th>Tipo</th>
+          <th>Precio base</th>
+          <th>SKUs</th>
+          <th>Stock total</th>
+          <th>Publicado</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody">
+        <tr><td colspan="7" style="text-align:center;padding:3rem;color:var(--text-muted)">Cargando…</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Empty state -->
+  <div class="empty-state" id="emptyState" style="display:none">
+    <div class="empty-icon">🌿</div>
+    <h3>Sin productos aún</h3>
+    <p>Comienza publicando tu primera pieza en el catálogo.</p>
+    <a href="2.4_publicar.html" class="btn btn-terra">Publicar mi primer producto</a>
+  </div>
+
+  <!-- Paginación -->
+  <div class="pagination" id="pagination"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../config.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const loading = s => $('loading').classList.toggle('show', s);
+
+// ── SIMULACIÓN DE VENDEDOR AUTENTICADO ─────────────────────
+// En producción: reemplaza con sb.auth.getUser() y consulta en vendedor
+let ID_VENDEDOR = null;
+
+const PAGE_SIZE = 15;
+let currentPage = 1;
+let activoFilter = '';
+let tipoFilter   = '';
+let searchFilter = '';
+let allData      = [];
+
+// ── Toast ──────────────────────────────────────────────────
+function showToast(msg, type = '') {
+  const t = $('toast');
+  t.textContent = msg;
+  t.className = `toast show ${type}`;
+  setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+// ── Alert inline ──────────────────────────────────────────
+function showAlert(msg, type = 'info') {
+  const el = $('alertMsg');
+  el.className = `alert alert-${type} show`;
+  el.textContent = msg;
+  setTimeout(() => el.classList.remove('show'), 4000);
+}
+
+async function getVendedor() {
+  const { data: { user } } = await sb.auth.getUser();
+  if (!user) {
+    // Guardar destino para que el login regrese aquí tras autenticarse
+    const destino = encodeURIComponent(window.location.pathname + window.location.search);
+    window.location.replace('../modulo1/1.2_login.html?redirect=' + destino);
+    return null;
+  }
+  const { data } = await sb.from('usuario')
+    .select('id_usuario').eq('auth_id', user.id).single();
+  return data?.id_usuario;
+}
+
+// ── Cargar estadísticas ────────────────────────────────────
+async function loadStats(idVendedor) {
+  const { data } = await sb
+    .from('producto')
+    .select('activo, sku_variante(stock_disponible)')
+    .eq('id_vendedor', idVendedor);
+
+  if (!data) return;
+
+  const total    = data.length;
+  const activos  = data.filter(p => p.activo).length;
+  let critico = 0, sinStock = 0;
+
+  data.forEach(p => {
+    const stocks = (p.sku_variante || []).map(s => s.stock_disponible);
+    const total  = stocks.reduce((a, b) => a + b, 0);
+    if (total === 0) sinStock++;
+    else if (total < 10) critico++;
+  });
+
+  $('statTotal').textContent    = total;
+  $('statActivos').textContent  = activos;
+  $('statCritico').textContent  = critico;
+  $('statSinStock').textContent = sinStock;
+}
+
+// ── Cargar productos ───────────────────────────────────────
+async function loadProductos(idVendedor) {
+  loading(true);
+
+  let q = sb
+    .from('producto')
+    .select(`
+      id_producto, nombre, precio_base, tipo_producto, activo, fecha_publicacion,
+      categoria ( nombre ),
+      imagen_producto ( url, orden ),
+      sku_variante ( stock_disponible, precio_variante )
+    `)
+    .eq('id_vendedor', idVendedor)
+    .order('fecha_publicacion', { ascending: false });
+
+  const { data, error } = await q;
+  loading(false);
+
+  if (error) {
+    showAlert('Error al cargar productos: ' + error.message, 'danger');
+    return;
+  }
+
+  allData = data || [];
+  currentPage = 1;
+  renderTable();
+}
+
+// ── Filtrar y renderizar ───────────────────────────────────
+function filteredData() {
+  return allData.filter(p => {
+    if (activoFilter !== '' && String(p.activo) !== activoFilter) return false;
+    if (tipoFilter   && p.tipo_producto !== tipoFilter)           return false;
+    if (searchFilter && !p.nombre.toLowerCase().includes(searchFilter)) return false;
+    return true;
+  });
+}
+
+function renderTable() {
+  const data = filteredData();
+
+  if (data.length === 0) {
+    $('productsTable').style.display = 'none';
+    $('emptyState').style.display = 'block';
+    $('pagination').innerHTML = '';
+    return;
+  }
+
+  $('productsTable').style.display = 'table';
+  $('emptyState').style.display = 'none';
+
+  const start  = (currentPage - 1) * PAGE_SIZE;
+  const paged  = data.slice(start, start + PAGE_SIZE);
+  const tbody  = $('tableBody');
+  const tipoLabel = {ROPA:'Ropa',CALZADO:'Calzado',ACCESORIO:'Accesorio',BELLEZA:'Belleza'};
+  const tipoColor = {ROPA:'badge-green',CALZADO:'badge-terra',ACCESORIO:'badge-muted',BELLEZA:'badge-muted'};
+
+  tbody.innerHTML = paged.map(p => {
+    const imgs      = (p.imagen_producto || []).sort((a,b)=>a.orden-b.orden);
+    const imgUrl    = imgs[0]?.url || null;
+    const skus      = p.sku_variante || [];
+    const stockTotal= skus.reduce((s,sv)=>s+sv.stock_disponible, 0);
+    const stockCls  = stockTotal === 0 ? 'stock-none' : stockTotal < 10 ? 'stock-low' : 'stock-ok';
+
+    return `<tr id="row-${p.id_producto}">
+      <td>
+        <div class="product-name-cell">
+          ${imgUrl
+            ? `<img class="product-thumb-sm" src="${imgUrl}" alt="" onerror="this.src=\'https://picsum.photos/seed/fallback/640/640\';this.onerror=null">`
+            : `<div class="product-thumb-placeholder">🌿</div>`}
+          <div>
+            <div class="product-name-text">${p.nombre}</div>
+            <div class="product-name-cat">${p.categoria?.nombre || '—'}</div>
+          </div>
+        </div>
+      </td>
+      <td><span class="badge ${tipoColor[p.tipo_producto]}">${tipoLabel[p.tipo_producto]}</span></td>
+      <td>$${Number(p.precio_base).toLocaleString('es-MX',{minimumFractionDigits:2})}</td>
+      <td>${skus.length}</td>
+      <td class="${stockCls}">${stockTotal}</td>
+      <td>
+        <label class="toggle-switch">
+          <input type="checkbox" ${p.activo?'checked':''} onchange="toggleActivo('${p.id_producto}', this.checked)">
+          <div class="toggle-track"></div>
+          <div class="toggle-thumb"></div>
+        </label>
+      </td>
+      <td>
+        <div class="action-btns">
+          <a href="2.2_detalle.html?id=${p.id_producto}" class="btn-icon" title="Ver">👁</a>
+          <a href="2.5_editar.html?id=${p.id_producto}"  class="btn-icon" title="Editar">✏️</a>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+
+  renderPagination(data.length);
+}
+
+// ── Toggle activo/inactivo ─────────────────────────────────
+async function toggleActivo(idProducto, nuevoEstado) {
+  const { error } = await sb
+    .from('producto')
+    .update({ activo: nuevoEstado })
+    .eq('id_producto', idProducto);
+
+  if (error) {
+    showToast('Error al actualizar: ' + error.message);
+    return;
+  }
+
+  // Actualizar estado local
+  const p = allData.find(x => x.id_producto === idProducto);
+  if (p) p.activo = nuevoEstado;
+
+  showToast(nuevoEstado ? '✓ Producto publicado' : '✕ Producto desactivado', nuevoEstado ? '' : 'terra');
+  loadStats(ID_VENDEDOR);
+}
+
+// ── Paginación ─────────────────────────────────────────────
+function renderPagination(total) {
+  const pages = Math.ceil(total / PAGE_SIZE);
+  const pg = $('pagination');
+  if (pages <= 1) { pg.innerHTML = ''; return; }
+
+  let html = `<button class="page-btn" onclick="goPage(${currentPage-1})" ${currentPage===1?'disabled':''}>‹</button>`;
+  for (let i = 1; i <= pages; i++) {
+    html += `<button class="page-btn ${i===currentPage?'active':''}" onclick="goPage(${i})">${i}</button>`;
+  }
+  html += `<button class="page-btn" onclick="goPage(${currentPage+1})" ${currentPage===pages?'disabled':''}>›</button>`;
+  pg.innerHTML = html;
+}
+
+function goPage(n) { currentPage = n; renderTable(); window.scrollTo({top:0,behavior:'smooth'}); }
+
+// ── Filtro activo ──────────────────────────────────────────
+function setActivoFilter(el, val) {
+  document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  activoFilter = val;
+  currentPage  = 1;
+  renderTable();
+}
+
+// ── Eventos ────────────────────────────────────────────────
+let searchTimer;
+$('searchInput').addEventListener('input', e => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    searchFilter = e.target.value.trim().toLowerCase();
+    currentPage  = 1;
+    renderTable();
+  }, 350);
+});
+
+$('tipoFilter').addEventListener('change', e => {
+  tipoFilter  = e.target.value;
+  currentPage = 1;
+  renderTable();
+});
+
+// ── Init ───────────────────────────────────────────────────
+(async () => {
+  ID_VENDEDOR = await getVendedor();
+  if (!ID_VENDEDOR) {
+    showAlert('No se encontró vendedor. Configura config.js con tu proyecto.', 'danger');
+    return;
+  }
+  await Promise.all([
+    loadStats(ID_VENDEDOR),
+    loadProductos(ID_VENDEDOR)
+  ]);
+})();
+</script>
+</body>
+</html>

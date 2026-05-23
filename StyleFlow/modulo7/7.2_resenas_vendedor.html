@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StyleFlow — Reseñas del Vendedor</title>
+  <link rel="stylesheet" href="../styles.css">
+  <style>
+    .vendor-hero { background:var(--bg-card); border:1px solid var(--border); padding:2rem; margin-bottom:1.5rem; display:flex; gap:1.5rem; align-items:center; flex-wrap:wrap; }
+    .vendor-hero-avatar { width:72px; height:72px; background:var(--bg-img); border-radius:50%; display:flex; align-items:center; justify-content:center; font-family:'Playfair Display',serif; font-size:2rem; flex-shrink:0; }
+    .vendor-hero-info { flex:1; }
+    .vendor-hero-name { font-family:'Playfair Display',serif; font-size:1.5rem; font-weight:600; margin-bottom:0.25rem; }
+    .vendor-hero-verified { font-size:0.75rem; color:var(--success); font-weight:600; text-transform:uppercase; letter-spacing:0.1em; }
+    .rating-big { font-size:2.5rem; font-weight:700; color:var(--terra); }
+    .stars-big  { color:var(--terra); font-size:1.3rem; letter-spacing:2px; }
+    .rating-count { font-size:0.8rem; color:var(--text-muted); margin-top:0.2rem; }
+
+    /* Distribución de estrellas */
+    .star-dist { width:200px; }
+    .star-dist-row { display:flex; align-items:center; gap:0.5rem; font-size:0.75rem; margin-bottom:3px; }
+    .star-dist-bar { flex:1; height:6px; background:var(--bg-soft); border-radius:2px; overflow:hidden; }
+    .star-dist-fill { height:100%; background:var(--terra); border-radius:2px; }
+    .star-dist-num { width:20px; text-align:right; font-weight:600; }
+
+    /* Tarjeta de reseña */
+    .review-card { background:var(--bg-card); border:1px solid var(--border); padding:1.25rem; margin-bottom:0.75rem; }
+    .review-header { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:0.5rem; flex-wrap:wrap; gap:0.4rem; }
+    .review-author { font-weight:600; font-size:0.88rem; }
+    .review-stars  { color:var(--terra); font-size:0.95rem; }
+    .review-date   { font-size:0.75rem; color:var(--text-muted); }
+    .review-comment{ font-size:0.88rem; color:var(--text-muted); line-height:1.6; margin-top:0.4rem; }
+
+    /* Filtros */
+    .filter-bar { display:flex; gap:0.75rem; flex-wrap:wrap; align-items:center; margin-bottom:1.25rem; }
+  </style>
+</head>
+<body>
+<nav class="navbar">
+  <a class="navbar-brand" href="../modulo2/2.1_catalogo.html">Style<span>Flow</span></a>
+  <ul class="navbar-links">
+    <li><a href="../modulo2/2.1_catalogo.html">Catálogo</a></li>
+  </ul>
+</nav>
+<div class="loading-overlay" id="loading"><div class="spinner"></div></div>
+<div class="container page-wrapper">
+  <div class="page-header">
+    <div class="eyebrow">Módulo 7 · Interfaz 7.2</div>
+    <h1>Reseñas del Vendedor</h1>
+  </div>
+  <div class="alert" id="alertMsg"></div>
+
+  <!-- Hero vendedor -->
+  <div class="vendor-hero">
+    <div class="vendor-hero-avatar" id="heroAvatar">🏪</div>
+    <div class="vendor-hero-info">
+      <div class="vendor-hero-name" id="heroName">Cargando…</div>
+      <div class="vendor-hero-verified" id="heroVerified"></div>
+      <div style="font-size:0.85rem;color:var(--text-muted);margin-top:0.25rem" id="heroDesc"></div>
+    </div>
+    <div style="text-align:center">
+      <div class="rating-big" id="ratingBig">—</div>
+      <div class="stars-big" id="starsBig">☆☆☆☆☆</div>
+      <div class="rating-count" id="ratingCount">0 reseñas</div>
+    </div>
+    <div class="star-dist" id="starDist"></div>
+  </div>
+
+  <!-- Filtros -->
+  <div class="filter-bar">
+    <select class="form-control" id="estrellaFilter" style="width:auto">
+      <option value="">Todas las estrellas</option>
+      <option value="5">★★★★★ (5)</option>
+      <option value="4">★★★★ (4)</option>
+      <option value="3">★★★ (3)</option>
+      <option value="2">★★ (2)</option>
+      <option value="1">★ (1)</option>
+    </select>
+    <select class="form-control" id="ordenarFilter" style="width:auto">
+      <option value="reciente">Más reciente</option>
+      <option value="mejor">Mejor puntuación</option>
+      <option value="peor">Peor puntuación</option>
+    </select>
+    <span class="text-small text-muted" id="resultCount" style="margin-left:auto">—</span>
+  </div>
+
+  <div id="reviewList"></div>
+  <div class="empty-state" id="emptyState" style="display:none">
+    <div class="empty-icon">⭐</div><h3>Sin reseñas aún</h3>
+    <p>Este vendedor no tiene reseñas todavía.</p>
+  </div>
+  <div class="pagination" id="pagination"></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../config.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const loading = s => $('loading').classList.toggle('show', s);
+const stars = n => '★'.repeat(Math.round(n))+'☆'.repeat(5-Math.round(n));
+
+let all=[], PAGE_SIZE=10, page=1, estrella='', ordenar='reciente';
+
+const params=new URLSearchParams(location.search);
+const ID_VENDEDOR=params.get('id_vendedor');
+
+function showAlert(msg,type='danger'){ const el=$('alertMsg'); el.className=`alert alert-${type} show`; el.textContent=msg; }
+
+async function loadVendedor(){
+  if(!ID_VENDEDOR){ showAlert('No se especificó un vendedor.'); return; }
+  const { data:v } = await sb.from('vendedor').select('nombre_tienda,descripcion_tienda,calificacion_promedio,tienda_verificada').eq('id_usuario',ID_VENDEDOR).single();
+  if(!v) return;
+  $('heroAvatar').textContent=(v.nombre_tienda||'T').charAt(0).toUpperCase();
+  $('heroName').textContent=v.nombre_tienda||'—';
+  $('heroVerified').textContent=v.tienda_verificada?'✓ Tienda verificada':'';
+  $('heroDesc').textContent=v.descripcion_tienda||'';
+  const r=parseFloat(v.calificacion_promedio||0);
+  $('ratingBig').textContent=r.toFixed(1);
+  $('starsBig').textContent=stars(r);
+}
+
+async function loadCalificaciones(){
+  loading(true);
+  const { data } = await sb.from('calificacion')
+    .select('id_calificacion,puntuacion,comentario,fecha,comprador:id_comprador(usuario:id_usuario(nombre))')
+    .eq('id_vendedor',ID_VENDEDOR).order('fecha',{ascending:false});
+  loading(false);
+  all=data||[];
+  updateHeroStats(); renderList();
+}
+
+function updateHeroStats(){
+  $('ratingCount').textContent=`${all.length} reseña${all.length!==1?'s':''}`;
+  $('resultCount').textContent=`${all.length} reseña${all.length!==1?'s':''}`;
+  // Distribución
+  const dist={1:0,2:0,3:0,4:0,5:0}; all.forEach(c=>dist[c.puntuacion]=(dist[c.puntuacion]||0)+1);
+  const max=Math.max(...Object.values(dist),1);
+  $('starDist').innerHTML=[5,4,3,2,1].map(n=>`
+    <div class="star-dist-row">
+      <span>${n}★</span>
+      <div class="star-dist-bar"><div class="star-dist-fill" style="width:${(dist[n]/max)*100}%"></div></div>
+      <span class="star-dist-num">${dist[n]}</span>
+    </div>`).join('');
+}
+
+function filtered(){
+  let data=[...all];
+  if(estrella) data=data.filter(c=>c.puntuacion===parseInt(estrella));
+  if(ordenar==='mejor') data.sort((a,b)=>b.puntuacion-a.puntuacion);
+  else if(ordenar==='peor') data.sort((a,b)=>a.puntuacion-b.puntuacion);
+  else data.sort((a,b)=>new Date(b.fecha)-new Date(a.fecha));
+  return data;
+}
+
+function renderList(){
+  const data=filtered();
+  $('resultCount').textContent=`${data.length} reseña${data.length!==1?'s':''}`;
+  if(!data.length){ $('reviewList').innerHTML=''; $('emptyState').style.display='block'; $('pagination').innerHTML=''; return; }
+  $('emptyState').style.display='none';
+  const start=(page-1)*PAGE_SIZE; const paged=data.slice(start,start+PAGE_SIZE);
+  $('reviewList').innerHTML=paged.map(c=>{
+    const nombre=c.comprador?.usuario?.nombre||'Comprador';
+    const fecha=new Date(c.fecha).toLocaleDateString('es-MX',{day:'2-digit',month:'long',year:'numeric'});
+    return `<div class="review-card">
+      <div class="review-header">
+        <div>
+          <div class="review-author">${nombre.charAt(0)}*** ${nombre.split(' ').pop()||''}</div>
+          <div class="review-stars">${stars(c.puntuacion)} <span style="color:var(--text-muted);font-size:0.75rem">${c.puntuacion}/5</span></div>
+        </div>
+        <div class="review-date">${fecha}</div>
+      </div>
+      ${c.comentario?`<div class="review-comment">"${c.comentario}"</div>`:''}
+    </div>`;
+  }).join('');
+  renderPagination(data.length);
+}
+
+function renderPagination(total){ const pages=Math.ceil(total/PAGE_SIZE); const pg=$('pagination'); if(pages<=1){pg.innerHTML='';return;} let html=`<button class="page-btn" onclick="goPage(${page-1})" ${page===1?'disabled':''}>‹</button>`; for(let i=1;i<=pages;i++)html+=`<button class="page-btn ${i===page?'active':''}" onclick="goPage(${i})">${i}</button>`; html+=`<button class="page-btn" onclick="goPage(${page+1})" ${page===pages?'disabled':''}>›</button>`; pg.innerHTML=html; }
+function goPage(n){ page=n; renderList(); window.scrollTo({top:0,behavior:'smooth'}); }
+
+$('estrellaFilter').addEventListener('change',e=>{ estrella=e.target.value; page=1; renderList(); });
+$('ordenarFilter').addEventListener('change',e=>{ ordenar=e.target.value; page=1; renderList(); });
+
+(async()=>{ loading(true); await loadVendedor(); await loadCalificaciones(); loading(false); })();
+</script>
+</body>
+</html>

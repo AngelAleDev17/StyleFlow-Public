@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StyleFlow — Calificar Vendedor</title>
+  <link rel="stylesheet" href="../styles.css">
+  <style>
+    .rating-wrap { max-width:600px; margin:0 auto; }
+    .form-card { background:var(--bg-card); border:1px solid var(--border); padding:2rem; }
+    .form-card-title { font-family:'Playfair Display',serif; font-size:1.2rem; font-weight:600; margin-bottom:1.5rem; padding-bottom:0.75rem; border-bottom:1px solid var(--border-soft); }
+
+    /* Estrellas */
+    .stars-row { display:flex; gap:0.35rem; margin-bottom:1rem; }
+    .star-btn {
+      font-size:2.2rem; cursor:pointer; color:var(--border);
+      transition:color 0.15s, transform 0.15s; background:none; border:none; padding:0; line-height:1;
+    }
+    .star-btn:hover, .star-btn.active { color:#f5a623; transform:scale(1.15); }
+    .star-label { font-size:0.82rem; color:var(--text-muted); margin-top:0.3rem; }
+
+    /* Vendedor preview */
+    .vendor-preview { display:flex; align-items:center; gap:1rem; padding:1rem; background:var(--bg-soft); border:1px solid var(--border); margin-bottom:1.5rem; }
+    .vendor-avatar-big { width:52px; height:52px; background:var(--bg-img); border-radius:50%; display:flex; align-items:center; justify-content:center; font-family:'Playfair Display',serif; font-size:1.4rem; flex-shrink:0; }
+    .vendor-name-big { font-weight:700; font-size:0.95rem; }
+    .vendor-current-rating { font-size:0.78rem; color:var(--terra); }
+
+    .success-box { background:rgba(45,106,79,0.06); border:1px solid rgba(45,106,79,0.2); padding:3rem; text-align:center; display:none; max-width:500px; margin:0 auto; }
+    .success-box.show { display:block; }
+    .success-box h3 { font-family:'Playfair Display',serif; font-size:1.5rem; margin-bottom:0.5rem; }
+  </style>
+</head>
+<body>
+<nav class="navbar">
+  <a class="navbar-brand" href="../modulo2/2.1_catalogo.html">Style<span>Flow</span></a>
+  <ul class="navbar-links">
+    <li><a href="../modulo3/3.5_mis_ordenes.html">Mis órdenes</a></li>
+    <li><a href="7.3_mis_resenas.html">Mis reseñas</a></li>
+  </ul>
+</nav>
+<div class="loading-overlay" id="loading"><div class="spinner"></div></div>
+<div class="container page-wrapper">
+  <div class="page-header">
+    <div class="eyebrow">Módulo 7 · Interfaz 7.1</div>
+    <h1>Calificar Vendedor</h1>
+    <p>Solo disponible para órdenes entregadas</p>
+  </div>
+  <div class="alert" id="alertMsg"></div>
+
+  <div class="success-box" id="successBox">
+    <div style="font-size:3rem;margin-bottom:0.75rem">⭐</div>
+    <h3>¡Gracias por tu reseña!</h3>
+    <p class="text-muted text-small">Tu calificación ayuda a otros compradores a elegir con confianza.</p>
+    <div style="display:flex;gap:0.75rem;justify-content:center;margin-top:1.25rem;flex-wrap:wrap">
+      <a href="7.3_mis_resenas.html" class="btn btn-primary">Ver mis reseñas</a>
+      <a href="../modulo3/3.5_mis_ordenes.html" class="btn btn-outline">Mis órdenes</a>
+    </div>
+  </div>
+
+  <div class="rating-wrap" id="mainContent">
+    <!-- Vendedor preview -->
+    <div class="vendor-preview" id="vendorPreview" style="display:none">
+      <div class="vendor-avatar-big" id="vendorAvatar">🏪</div>
+      <div>
+        <div class="vendor-name-big" id="vendorName">—</div>
+        <div class="vendor-current-rating" id="vendorRating">—</div>
+      </div>
+    </div>
+
+    <div class="form-card">
+      <div class="form-card-title">Tu calificación</div>
+
+      <!-- Selector de orden si no viene por URL -->
+      <div id="ordenSelectorWrap" style="display:none;margin-bottom:1.25rem">
+        <label class="form-label">Orden a calificar</label>
+        <select class="form-control" id="ordenSelect" onchange="onOrdenChange()">
+          <option value="">— Seleccionar —</option>
+        </select>
+      </div>
+
+      <!-- Estrellas -->
+      <div class="form-label">Puntuación *</div>
+      <div class="stars-row" id="starsRow">
+        <button class="star-btn" data-val="1" onclick="setRating(1)">★</button>
+        <button class="star-btn" data-val="2" onclick="setRating(2)">★</button>
+        <button class="star-btn" data-val="3" onclick="setRating(3)">★</button>
+        <button class="star-btn" data-val="4" onclick="setRating(4)">★</button>
+        <button class="star-btn" data-val="5" onclick="setRating(5)">★</button>
+      </div>
+      <div class="star-label" id="starLabel">Selecciona una puntuación</div>
+
+      <div class="form-group" style="margin-top:1.25rem">
+        <label class="form-label">Comentario <span class="text-small text-muted">(opcional)</span></label>
+        <textarea id="f_comentario" class="form-control" rows="4" placeholder="Comparte tu experiencia con este vendedor…" maxlength="500"></textarea>
+        <div class="text-small text-muted" id="charCount" style="text-align:right;margin-top:4px">0 / 500</div>
+      </div>
+
+      <button class="btn btn-terra btn-lg" style="width:100%;justify-content:center" onclick="enviarCalificacion()">
+        Publicar reseña
+      </button>
+    </div>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../config.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const loading = s => $('loading').classList.toggle('show', s);
+
+let ID_COMPRADOR=null, ID_ORDEN=null, ID_VENDEDOR=null, puntuacion=0;
+const STAR_LABELS=['','Muy malo','Malo','Regular','Bueno','Excelente'];
+
+function showAlert(msg,type='danger'){ const el=$('alertMsg'); el.className=`alert alert-${type} show`; el.textContent=msg; setTimeout(()=>el.classList.remove('show'),5000); }
+
+function setRating(val){
+  puntuacion=val;
+  document.querySelectorAll('.star-btn').forEach(b=>b.classList.toggle('active',parseInt(b.dataset.val)<=val));
+  $('starLabel').textContent=STAR_LABELS[val]||'';
+}
+
+$('f_comentario').addEventListener('input',e=>{ $('charCount').textContent=`${e.target.value.length} / 500`; });
+
+async function getComprador(){
+  const { data:{user} } = await sb.auth.getUser();
+  if(user){ const { data } = await sb.from('usuario').select('id_usuario').eq('auth_id',user.id).single(); return data?.id_usuario; }
+  const { data } = await sb.from('comprador').select('id_usuario').limit(1).single();
+  return data?.id_usuario;
+}
+
+async function loadOrdenesParaCalificar(){
+  const { data } = await sb.from('orden').select('id_orden,total_final,fecha_creacion,detalle_orden(sku_variante(producto(id_vendedor)))').eq('id_comprador',ID_COMPRADOR).eq('estado','ENTREGADO');
+  // Filtrar las que no tienen calificación aún
+  const { data:cals } = await sb.from('calificacion').select('id_orden').eq('id_comprador',ID_COMPRADOR);
+  const yaCalif=new Set((cals||[]).map(c=>c.id_orden));
+  const disponibles=(data||[]).filter(o=>!yaCalif.has(o.id_orden));
+  const sel=$('ordenSelect');
+  disponibles.forEach(o=>{ const opt=document.createElement('option'); opt.value=o.id_orden; opt.textContent=`# ${o.id_orden.substring(0,8).toUpperCase()} — ${new Date(o.fecha_creacion).toLocaleDateString('es-MX',{day:'2-digit',month:'short'})} — $${Number(o.total_final).toLocaleString('es-MX',{minimumFractionDigits:2})}`; sel.appendChild(opt); });
+  if(!disponibles.length) showAlert('No tienes órdenes entregadas pendientes de calificar.','info');
+}
+
+async function onOrdenChange(){
+  ID_ORDEN=$('ordenSelect').value; if(!ID_ORDEN)return;
+  await loadVendedorDeOrden(ID_ORDEN);
+}
+
+async function loadVendedorDeOrden(id){
+  const { data:ord } = await sb.from('orden').select('detalle_orden(sku_variante(producto(id_vendedor)))').eq('id_orden',id).single();
+  ID_VENDEDOR=ord?.detalle_orden?.[0]?.sku_variante?.producto?.id_vendedor||null;
+  if(ID_VENDEDOR) await loadVendedorInfo(ID_VENDEDOR);
+}
+
+async function loadVendedorInfo(id){
+  const { data:v } = await sb.from('vendedor').select('nombre_tienda,calificacion_promedio').eq('id_usuario',id).single();
+  if(!v)return;
+  $('vendorName').textContent=v.nombre_tienda||'—';
+  $('vendorRating').textContent=`Calificación actual: ${parseFloat(v.calificacion_promedio||0).toFixed(1)} / 5.0`;
+  $('vendorAvatar').textContent=(v.nombre_tienda||'T').charAt(0).toUpperCase();
+  $('vendorPreview').style.display='flex';
+}
+
+async function enviarCalificacion(){
+  if(!ID_ORDEN)   { showAlert('Selecciona una orden.'); return; }
+  if(!puntuacion) { showAlert('Selecciona una puntuación.'); return; }
+  if(!ID_VENDEDOR){ showAlert('No se pudo identificar al vendedor.'); return; }
+  loading(true);
+  const { error }=await sb.from('calificacion').insert({
+    id_orden:ID_ORDEN, id_comprador:ID_COMPRADOR, id_vendedor:ID_VENDEDOR,
+    puntuacion, comentario:$('f_comentario').value.trim()||null
+  });
+  loading(false);
+  if(error){ showAlert(error.code==='23505'?'Ya calificaste esta orden.':'Error: '+error.message); return; }
+  $('mainContent').style.display='none'; $('successBox').classList.add('show');
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+(async()=>{
+  loading(true);
+  ID_COMPRADOR=await getComprador();
+  const params=new URLSearchParams(location.search);
+  ID_ORDEN=params.get('id_orden');
+  if(ID_ORDEN){ await loadVendedorDeOrden(ID_ORDEN); }
+  else { $('ordenSelectorWrap').style.display='block'; await loadOrdenesParaCalificar(); }
+  loading(false);
+})();
+</script>
+</body>
+</html>
