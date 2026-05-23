@@ -479,3 +479,88 @@ tr:last-child td { border-bottom:none; }
 @media(min-width:480px){
   .toast { left: auto !important; right: 2rem !important; width: auto; }
 }
+
+/* ============================================================
+   PARCHE GLOBAL v3.1 — Mobile polish
+   Resuelve en un solo lugar los 4 patrones detectados
+   en la auditoría de los 33 archivos.
+   ============================================================ */
+
+/* ── 1. touch-action en TODOS los elementos interactivos ─────
+   Elimina el delay de 300ms en iOS/Android sin JS adicional. */
+button,
+a,
+[onclick],
+.filter-chip,
+.variant-chip,
+.color-chip,
+.page-btn,
+.btn-icon,
+.thumb,
+.cat-card,
+.product-card {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ── 2. word-break en TODOS los textos dinámicos ─────────────
+   Evita que nombres largos de productos/usuarios rompan el
+   layout en pantallas estrechas. */
+h1, h2, h3, h4, h5, h6,
+p,
+.product-name,
+.detail-title,
+.vendor-name,
+.product-store,
+td,
+.attr-val,
+.badge {
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
+/* ── 3. 100vh fix para móviles ───────────────────────────────
+   La barra de navegador de Safari/Chrome móvil recorta 100vh.
+   -webkit-fill-available es el único fix universal sin JS. */
+.auth-wrapper,
+.hero {
+  min-height: 100vh;
+  min-height: -webkit-fill-available;
+  min-height: stretch;
+}
+
+/* ── 4. Toast / modal-bg / overlays con fixed ────────────────
+   En iOS el teclado virtual puede tapar un toast fixed.
+   env(safe-area-inset-bottom) respeta el home indicator
+   y el teclado virtual. */
+.toast {
+  bottom: calc(1rem + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+/* modal-bg: fondo semitransparente de modales */
+.modal-bg {
+  /* Asegurar que cubra incluso con teclado virtual abierto */
+  position: fixed;
+  inset: 0;
+}
+
+/* overlays de carga */
+.loading-overlay,
+.processing-overlay,
+.success-overlay {
+  /* Ya usan position:fixed inset:0 — agregar safe area por si acaso */
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* ── 5. max-height:90vh en modales → usar dvh si disponible ──
+   90vh en móvil puede quedar cortado por la barra del browser. */
+.modal {
+  max-height: 90vh;
+  max-height: 90dvh; /* navegadores modernos: dynamic viewport height */
+}
+
+/* ── 6. Protección extra: contenedor raíz sin overflow-x ─────
+   Cualquier elemento desbordado queda contenido. */
+body {
+  overflow-x: hidden;
+}
