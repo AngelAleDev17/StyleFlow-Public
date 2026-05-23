@@ -8,35 +8,48 @@
   <style>
     .detail-layout {
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 4rem;
+      grid-template-columns: 1fr;
+      gap: 2rem;
       align-items: start;
     }
-    @media(max-width:860px){ .detail-layout{ grid-template-columns:1fr; gap:2rem; } }
+    @media(min-width:860px){ .detail-layout{ grid-template-columns:1fr 1fr; gap:4rem; } }
 
-    /* Galería */
-    .gallery { position: sticky; top: 80px; }
+    /* Galería — sticky SOLO en desktop */
+    .gallery { position: static; }
+    @media(min-width:860px){ .gallery { position: sticky; top: 80px; } }
     .gallery-main {
       width: 100%;
       aspect-ratio: 3/4;
+      max-height: 75vw;          /* móvil: nunca más alto que el 75% del ancho */
       background: var(--bg-img);
       overflow: hidden;
       margin-bottom: 0.75rem;
       border: 1px solid var(--border);
     }
+    @media(min-width:860px){ .gallery-main{ max-height: none; } }
     .gallery-main img { width:100%; height:100%; object-fit:cover; transition: opacity 0.3s; }
+    /* Thumbnails: scroll horizontal en móvil, wrap en desktop */
     .gallery-thumbs {
       display: flex;
       gap: 0.5rem;
-      flex-wrap: wrap;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      padding-bottom: 4px;
+      scrollbar-width: none;
     }
+    .gallery-thumbs::-webkit-scrollbar { display: none; }
+    @media(min-width:860px){ .gallery-thumbs{ overflow-x:visible; flex-wrap:wrap; } }
     .thumb {
-      width: 72px; height: 72px;
+      width: 64px; height: 64px;
+      flex-shrink: 0;
       border: 2px solid var(--border);
       cursor: pointer;
       overflow: hidden;
       transition: border-color 0.2s;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
     }
+    @media(min-width:860px){ .thumb{ width:72px; height:72px; } }
     .thumb.active { border-color: var(--text); }
     .thumb img { width:100%; height:100%; object-fit:cover; }
 
@@ -257,13 +270,25 @@
       border-radius: 2px;
     }
     @keyframes shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
+    /* Detail title responsive */
+    .detail-title { font-size: clamp(1.4rem, 5vw, 2rem); }
+    /* CTA row en móvil ocupa todo el ancho */
+    @media(max-width:480px){
+      .cta-row { flex-direction: row; } /* mantener fila pero botones más compactos */
+      .btn-add-cart { font-size: 0.82rem; padding: 0.85rem 0.75rem; }
+    }
   </style>
 </head>
 <body>
 
 <nav class="navbar">
   <a class="navbar-brand" href="2.1_catalogo.html">Style<span>Flow</span></a>
-  <ul class="navbar-links">
+
+  <button class="navbar-toggle" id="navToggle" aria-label="Abrir menú" aria-expanded="false" aria-controls="navLinks">
+    <span></span><span></span><span></span>
+  </button>
+
+  <ul class="navbar-links" id="navLinks" role="list">
     <li><a href="2.1_catalogo.html">Catálogo</a></li>
     <li><a href="../modulo3/3.1_carrito.html">🛒 Carrito <span class="cart-badge-nav" style="background:var(--terra);color:#fff;border-radius:10px;padding:1px 7px;font-size:0.7rem;font-weight:700"></span></a></li>
     <li><a href="favoritos.html">♡ Favoritos</a></li>
@@ -767,9 +792,27 @@ loadProducto().then(() => { checkFavorito(); updateCartBadge(); });
 
 <script>
 (function(){
-  var cart=JSON.parse(localStorage.getItem('sf_cart')||'[]');
-  var total=cart.reduce(function(s,i){return s+i.cantidad;},0);
-  document.querySelectorAll('.cart-badge-nav').forEach(function(b){b.textContent=total||'';});
+  var toggle = document.getElementById('navToggle');
+  var links  = document.getElementById('navLinks');
+  if (!toggle || !links) return;
+  toggle.addEventListener('click', function(){
+    var o = links.classList.toggle('open');
+    toggle.classList.toggle('open', o);
+    toggle.setAttribute('aria-expanded', o);
+    document.body.style.overflow = o ? 'hidden' : '';
+  });
+  links.querySelectorAll('a').forEach(function(a){
+    a.addEventListener('click', function(){
+      links.classList.remove('open'); toggle.classList.remove('open');
+      toggle.setAttribute('aria-expanded','false'); document.body.style.overflow='';
+    });
+  });
+  document.addEventListener('click', function(e){
+    if(!toggle.contains(e.target)&&!links.contains(e.target)){
+      links.classList.remove('open'); toggle.classList.remove('open');
+      toggle.setAttribute('aria-expanded','false'); document.body.style.overflow='';
+    }
+  });
 })();
 </script>
 </body>

@@ -503,7 +503,8 @@ let urlCounter    = 0;
 async function getVendedor() {
   const { data: { user } } = await sb.auth.getUser();
   if (!user) {
-    window.location.href = '../modulo1/1.2_login.html';
+    const destino = encodeURIComponent(window.location.pathname + window.location.search);
+    window.location.replace('../modulo1/1.2_login.html?redirect=' + destino);
     return null;
   }
   const { data } = await sb.from('usuario').select('id_usuario').eq('auth_id', user.id).single();
