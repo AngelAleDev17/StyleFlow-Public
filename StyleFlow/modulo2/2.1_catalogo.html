@@ -9,19 +9,42 @@
     /* ── Filtros sidebar ──────────────────────────────────── */
     .catalog-layout {
       display: grid;
-      grid-template-columns: 240px 1fr;
-      gap: 2.5rem;
+      grid-template-columns: 1fr;   /* móvil: filtros arriba, grid abajo */
+      gap: 1.5rem;
       align-items: start;
     }
-    @media(max-width:800px){ .catalog-layout{ grid-template-columns:1fr; } }
+    @media(min-width:800px){
+      .catalog-layout{
+        grid-template-columns: 240px 1fr;
+        gap: 2.5rem;
+      }
+    }
 
     .filters-panel {
       background: var(--bg-card);
       border: 1px solid var(--border);
-      padding: 1.5rem;
-      position: sticky;
-      top: 80px;
+      padding: 1.25rem;
+      position: static;            /* nunca sticky en móvil */
     }
+    @media(min-width:800px){
+      .filters-panel{
+        position: sticky;
+        top: 80px;
+        padding: 1.5rem;
+      }
+    }
+
+    /* En móvil: filtros colapsables (chips en fila scrolleable) */
+    .filter-chips-mobile {
+      display: flex;
+      gap: 0.4rem;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      padding-bottom: 2px;
+      scrollbar-width: none;
+    }
+    .filter-chips-mobile::-webkit-scrollbar { display: none; }
+    .filter-chips-mobile .filter-chip { flex-shrink: 0; white-space: nowrap; }
     .filter-title {
       font-size: 0.72rem;
       font-weight: 600;
@@ -96,8 +119,15 @@
 
     .product-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-      gap: 1.75rem;
+      grid-template-columns: repeat(2, 1fr);          /* móvil: 2 columnas siempre */
+      gap: 0.85rem;
+    }
+    @media(min-width:540px){ .product-grid{ gap:1.25rem; } }
+    @media(min-width:900px){
+      .product-grid{
+        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+        gap: 1.75rem;
+      }
     }
 
     /* ── Tarjeta de producto ──────────────────────────────── */
@@ -111,15 +141,19 @@
       position: relative;
       text-decoration: none;
       color: inherit;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
     }
-    .product-card:hover {
-      transform: translateY(-5px);
-      box-shadow: var(--shadow-lg);
+    @media(hover:hover){
+      .product-card:hover {
+        transform: translateY(-5px);
+        box-shadow: var(--shadow-lg);
+      }
     }
 
     .product-img-wrap {
       width: 100%;
-      height: 300px;
+      aspect-ratio: 3/4;           /* proporción fija, sin altura en px */
       background: var(--bg-img);
       overflow: hidden;
       position: relative;
@@ -128,8 +162,8 @@
       width:100%; height:100%; object-fit:cover;
       transition: transform 0.5s ease;
     }
-    .product-card:hover .product-img-wrap img {
-      transform: scale(1.04);
+    @media(hover:hover){
+      .product-card:hover .product-img-wrap img { transform: scale(1.04); }
     }
     .product-img-placeholder {
       width:100%; height:100%;
@@ -160,50 +194,71 @@
     }
 
     .product-info {
-      padding: 1rem 1.1rem 1.1rem;
+      padding: 0.65rem 0.75rem 0.75rem;
       flex: 1;
       display: flex;
       flex-direction: column;
     }
+    @media(min-width:540px){ .product-info{ padding:1rem 1.1rem 1.1rem; } }
     .product-store {
-      font-size: 0.72rem;
+      font-size: 0.65rem;
       color: var(--terra);
       font-weight: 600;
       text-transform: uppercase;
-      letter-spacing: 0.1em;
-      margin-bottom: 0.25rem;
+      letter-spacing: 0.08em;
+      margin-bottom: 0.2rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
+    @media(min-width:540px){ .product-store{ font-size:0.72rem; letter-spacing:0.1em; } }
     .product-name {
       font-family: 'Playfair Display', serif;
-      font-size: 1.05rem;
+      font-size: 0.88rem;
       font-weight: 400;
       line-height: 1.3;
-      margin-bottom: 0.25rem;
+      margin-bottom: 0.2rem;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
     }
+    @media(min-width:540px){ .product-name{ font-size:1.05rem; } }
     .product-category {
-      font-size: 0.75rem;
+      font-size: 0.68rem;
       color: var(--text-muted);
       margin-bottom: auto;
-      padding-bottom: 0.75rem;
+      padding-bottom: 0.5rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
+    @media(min-width:540px){ .product-category{ font-size:0.75rem; padding-bottom:0.75rem; } }
     .product-price-row {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding-top: 0.75rem;
+      padding-top: 0.5rem;
       border-top: 1px solid var(--bg-soft);
-      margin-top: 0.75rem;
+      margin-top: 0.5rem;
+      gap: 0.25rem;
     }
+    @media(min-width:540px){ .product-price-row{ padding-top:0.75rem; margin-top:0.75rem; } }
     .product-price {
-      font-size: 1.1rem;
+      font-size: 0.9rem;
       font-weight: 600;
       color: var(--text);
+      white-space: nowrap;
     }
+    @media(min-width:540px){ .product-price{ font-size:1.1rem; } }
     .product-rating {
-      display:flex; align-items:center; gap:3px;
-      font-size: 0.78rem;
+      display:flex; align-items:center; gap:2px;
+      font-size: 0.68rem;
       color: var(--terra);
+      white-space: nowrap;
+      flex-shrink: 0;
     }
+    @media(min-width:540px){ .product-rating{ font-size:0.78rem; gap:3px; } }
 
     /* ── Paginación ───────────────────────────────────────── */
     .pagination {
@@ -260,7 +315,12 @@
 <!-- ── Navbar ─────────────────────────────────────────────── -->
 <nav class="navbar">
   <a class="navbar-brand" href="2.1_catalogo.html">Style<span>Flow</span></a>
-  <ul class="navbar-links">
+
+  <button class="navbar-toggle" id="navToggle" aria-label="Abrir menú" aria-expanded="false" aria-controls="navLinks">
+    <span></span><span></span><span></span>
+  </button>
+
+  <ul class="navbar-links" id="navLinks" role="list">
     <li><a href="2.1_catalogo.html" class="active">Catálogo</a></li>
     <li><a href="2.3_mis_productos.html">Mis productos</a></li>
     <li><a href="2.4_publicar.html">Publicar</a></li>
@@ -671,6 +731,32 @@ $('sortSelect').addEventListener('change', e => {
 (async () => {
   await loadCategorias();
   await loadProducts();
+})();
+</script>
+
+<script>
+(function(){
+  var toggle=document.getElementById('navToggle');
+  var links=document.getElementById('navLinks');
+  if(!toggle||!links)return;
+  toggle.addEventListener('click',function(){
+    var o=links.classList.toggle('open');
+    toggle.classList.toggle('open',o);
+    toggle.setAttribute('aria-expanded',o);
+    document.body.style.overflow=o?'hidden':'';
+  });
+  links.querySelectorAll('a').forEach(function(a){
+    a.addEventListener('click',function(){
+      links.classList.remove('open');toggle.classList.remove('open');
+      toggle.setAttribute('aria-expanded','false');document.body.style.overflow='';
+    });
+  });
+  document.addEventListener('click',function(e){
+    if(!toggle.contains(e.target)&&!links.contains(e.target)){
+      links.classList.remove('open');toggle.classList.remove('open');
+      toggle.setAttribute('aria-expanded','false');document.body.style.overflow='';
+    }
+  });
 })();
 </script>
 </body>
