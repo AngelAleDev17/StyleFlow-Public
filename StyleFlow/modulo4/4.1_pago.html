@@ -445,7 +445,7 @@ function selectMetodo(m){
   metodo = m;
   document.querySelectorAll('.method-card').forEach(c=>c.classList.remove('selected'));
   $(`mc_${m.toLowerCase()}`).classList.add('selected');
-  ['TARJETA','TRANSFERENCIA','PAYPAL','EFECTIVO'].forEach(k=>{
+  ['TARJETA','TRANSFERENCIA','PAYPAL'].forEach(k=>{
     const el=$(`form_${k}`);
     if(el) el.classList.toggle('show', k===m);
   });

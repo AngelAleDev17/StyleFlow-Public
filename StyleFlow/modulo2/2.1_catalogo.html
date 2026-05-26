@@ -730,6 +730,16 @@ $('sortSelect').addEventListener('change', e => {
 // ── Init ────────────────────────────────────────────────────
 (async () => {
   await loadCategorias();
+  // Si viene desde el index con ?tipo=ROPA etc., pre-aplicar filtro
+  const urlParams = new URLSearchParams(window.location.search);
+  const tipoParam = urlParams.get('tipo');
+  if (tipoParam && ['ROPA','CALZADO','ACCESORIO','BELLEZA'].includes(tipoParam)) {
+    filters.tipo = tipoParam;
+    // Activar visualmente el chip correspondiente
+    document.querySelectorAll('.filter-chip').forEach(chip => {
+      chip.classList.toggle('active', chip.dataset.value === tipoParam);
+    });
+  }
   await loadProducts();
 })();
 </script>

@@ -253,13 +253,13 @@
     <div class="hero-content">
       <p class="hero-eyebrow">✦ Nueva colección 2025</p>
       <h1 class="hero-title">
-        Moda que<br>
-        te <em>define,</em><br>
-        sin límites.
+        Tu estilo,<br>
+        tu <em>identidad,</em><br>
+        tu StyleFlow.
       </h1>
       <p class="hero-desc">
-        Descubre piezas únicas de vendedores independientes. Compra, vende y conecta
-        con una comunidad apasionada por el estilo auténtico.
+        Conecta con tiendas independientes mexicanas. Encuentra piezas que realmente te representan
+        y apoya a emprendedores de moda con cada compra.
       </p>
       <div class="hero-actions">
         <a href="StyleFlow/modulo2/2.1_catalogo.html" class="btn btn-primary btn-lg">Explorar catálogo</a>
@@ -273,7 +273,7 @@
           <div class="trust-avatar">PV</div>
         </div>
         <p class="trust-text">
-          <strong>+2,400 compradores</strong><br>
+          <strong>+1,200 compradores</strong><br>
           ya confían en StyleFlow
         </p>
       </div>
@@ -339,28 +339,28 @@
     <div class="container">
       <div class="section-header">
         <p class="section-eyebrow">Explora por categoría</p>
-        <h2 class="section-title">Todo lo que<br>necesitas, en un <em>lugar</em></h2>
+        <h2 class="section-title">Moda mexicana<br>en un solo <em>lugar</em></h2>
       </div>
       <div class="cat-grid">
-        <a href="StyleFlow/modulo2/2.1_catalogo.html" class="cat-card">
+        <a href="StyleFlow/modulo2/2.1_catalogo.html?tipo=ROPA" class="cat-card">
           <span class="cat-icon">👗</span>
-          <p class="cat-name">Vestidos</p>
-          <p class="cat-count">342 artículos</p>
+          <p class="cat-name">Ropa</p>
+          <p class="cat-count" id="count-ROPA">Cargando…</p>
         </a>
-        <a href="StyleFlow/modulo2/2.1_catalogo.html" class="cat-card">
+        <a href="StyleFlow/modulo2/2.1_catalogo.html?tipo=CALZADO" class="cat-card">
           <span class="cat-icon">👟</span>
           <p class="cat-name">Calzado</p>
-          <p class="cat-count">218 artículos</p>
+          <p class="cat-count" id="count-CALZADO">Cargando…</p>
         </a>
-        <a href="StyleFlow/modulo2/2.1_catalogo.html" class="cat-card">
+        <a href="StyleFlow/modulo2/2.1_catalogo.html?tipo=ACCESORIO" class="cat-card">
           <span class="cat-icon">👜</span>
           <p class="cat-name">Accesorios</p>
-          <p class="cat-count">189 artículos</p>
+          <p class="cat-count" id="count-ACCESORIO">Cargando…</p>
         </a>
-        <a href="StyleFlow/modulo2/2.1_catalogo.html" class="cat-card">
-          <span class="cat-icon">🧥</span>
-          <p class="cat-name">Outerwear</p>
-          <p class="cat-count">97 artículos</p>
+        <a href="StyleFlow/modulo2/2.1_catalogo.html?tipo=BELLEZA" class="cat-card">
+          <span class="cat-icon">✨</span>
+          <p class="cat-name">Belleza</p>
+          <p class="cat-count" id="count-BELLEZA">Cargando…</p>
         </a>
       </div>
     </div>
@@ -371,7 +371,7 @@
     <p class="section-eyebrow" style="color:var(--terra);">¿Tienes piezas únicas?</p>
     <h2 class="cta-title">Empieza a <em>vender</em><br>en StyleFlow hoy</h2>
     <p class="cta-desc">
-      Crea tu tienda en minutos y conecta con miles de compradores apasionados por la moda independiente.
+      Abre tu tienda gratis y llega a compradores que valoran la moda hecha en México. Sin comisiones ocultas.
     </p>
     <div class="cta-actions">
       <a href="StyleFlow/modulo1/1.1_registro.html" class="btn btn-light btn-lg">Crear cuenta gratis</a>
@@ -382,7 +382,7 @@
   <!-- Footer -->
   <footer class="footer">
     <p class="footer-brand">Style<span>Flow</span></p>
-    <p class="footer-text">Moda independiente · Hecho en México</p>
+    <p class="footer-text">Moda independiente mexicana · © 2025 StyleFlow</p>
     <nav class="footer-links" aria-label="Footer">
       <a href="StyleFlow/modulo2/2.1_catalogo.html">Catálogo</a>
       <a href="StyleFlow/modulo1/1.1_registro.html">Registro</a>
@@ -426,6 +426,61 @@
         }
       });
     })();
+  </script>
+
+  <!-- Supabase para contadores dinámicos -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="StyleFlow/config.js"></script>
+  <script>
+  (function(){
+    // Contadores de categorías dinámicos desde Supabase
+    async function loadCounts(){
+      try {
+        const tipos = ['ROPA','CALZADO','ACCESORIO','BELLEZA'];
+        for (const tipo of tipos) {
+          const { count } = await sb
+            .from('producto')
+            .select('*', { count: 'exact', head: true })
+            .eq('tipo_producto', tipo)
+            .eq('activo', true);
+          const el = document.getElementById('count-' + tipo);
+          if (el) el.textContent = count
+            ? count + ' artículo' + (count !== 1 ? 's' : '')
+            : '0 artículos';
+        }
+      } catch(e) {
+        // Si falla silenciosamente, mostrar texto genérico
+        document.querySelectorAll('.cat-count').forEach(el => {
+          if (el.textContent === 'Cargando…') el.textContent = 'Ver productos';
+        });
+      }
+    }
+    loadCounts();
+
+    // Hamburger menu
+    var toggle = document.getElementById('navToggle');
+    var links  = document.getElementById('navLinks');
+    if (toggle && links) {
+      toggle.addEventListener('click', function(){
+        var o = links.classList.toggle('open');
+        toggle.classList.toggle('open', o);
+        toggle.setAttribute('aria-expanded', o);
+        document.body.style.overflow = o ? 'hidden' : '';
+      });
+      links.querySelectorAll('a').forEach(function(a){
+        a.addEventListener('click', function(){
+          links.classList.remove('open'); toggle.classList.remove('open');
+          toggle.setAttribute('aria-expanded','false'); document.body.style.overflow='';
+        });
+      });
+      document.addEventListener('click', function(e){
+        if(!toggle.contains(e.target)&&!links.contains(e.target)){
+          links.classList.remove('open'); toggle.classList.remove('open');
+          toggle.setAttribute('aria-expanded','false'); document.body.style.overflow='';
+        }
+      });
+    }
+  })();
   </script>
 </body>
 </html>
