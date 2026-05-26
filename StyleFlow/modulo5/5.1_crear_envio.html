@@ -128,8 +128,13 @@
 <body>
 
 <nav class="navbar">
-  <a class="navbar-brand" href="../modulo2/2.1_catalogo.html">Style<span>Flow</span></a>
-  <ul class="navbar-links">
+  <a class="navbar-brand" href="../../index.html">Style<span>Flow</span></a>
+  
+  <button class="navbar-toggle" id="navToggle" aria-label="Abrir menú" aria-expanded="false" aria-controls="navLinks">
+    <span></span><span></span><span></span>
+  </button>
+
+  <ul class="navbar-links" id="navLinks" role="list">
     <li><a href="../modulo3/3.7_ordenes_vendedor.html">Mis órdenes</a></li>
     <li><a href="5.1_crear_envio.html" class="active">Crear envío</a></li>
     <li><a href="5.4_panel_envios.html">Panel de envíos</a></li>
@@ -473,6 +478,16 @@ async function crearEnvio(){
     }
   }
   loading(false);
+})();
+</script>
+
+<script>
+(function(){
+  var t=document.getElementById('navToggle'),l=document.getElementById('navLinks');
+  if(!t||!l)return;
+  t.addEventListener('click',function(){var o=l.classList.toggle('open');t.classList.toggle('open',o);t.setAttribute('aria-expanded',o);document.body.style.overflow=o?'hidden':'';});
+  l.querySelectorAll('a').forEach(function(a){a.addEventListener('click',function(){l.classList.remove('open');t.classList.remove('open');t.setAttribute('aria-expanded','false');document.body.style.overflow='';});});
+  document.addEventListener('click',function(e){if(!t.contains(e.target)&&!l.contains(e.target)){l.classList.remove('open');t.classList.remove('open');t.setAttribute('aria-expanded','false');document.body.style.overflow='';}});
 })();
 </script>
 </body>

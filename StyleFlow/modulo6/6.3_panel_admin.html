@@ -41,8 +41,13 @@
 </head>
 <body>
 <nav class="navbar">
-  <a class="navbar-brand" href="../modulo2/2.1_catalogo.html">Style<span>Flow</span></a>
-  <ul class="navbar-links">
+  <a class="navbar-brand" href="../../index.html">Style<span>Flow</span></a>
+  
+  <button class="navbar-toggle" id="navToggle" aria-label="Abrir menú" aria-expanded="false" aria-controls="navLinks">
+    <span></span><span></span><span></span>
+  </button>
+
+  <ul class="navbar-links" id="navLinks" role="list">
     <li><a href="6.3_panel_admin.html" class="active">Panel devoluciones</a></li>
   </ul>
 </nav>
@@ -232,6 +237,16 @@ $('fechaHasta').addEventListener('change',e=>{ fechaH=e.target.value; page=1; re
 let st; $('searchInput').addEventListener('input',e=>{ clearTimeout(st); st=setTimeout(()=>{ searchF=e.target.value.trim().toLowerCase(); page=1; renderTable(); },350); });
 
 loadAll();
+</script>
+
+<script>
+(function(){
+  var t=document.getElementById('navToggle'),l=document.getElementById('navLinks');
+  if(!t||!l)return;
+  t.addEventListener('click',function(){var o=l.classList.toggle('open');t.classList.toggle('open',o);t.setAttribute('aria-expanded',o);document.body.style.overflow=o?'hidden':'';});
+  l.querySelectorAll('a').forEach(function(a){a.addEventListener('click',function(){l.classList.remove('open');t.classList.remove('open');t.setAttribute('aria-expanded','false');document.body.style.overflow='';});});
+  document.addEventListener('click',function(e){if(!t.contains(e.target)&&!l.contains(e.target)){l.classList.remove('open');t.classList.remove('open');t.setAttribute('aria-expanded','false');document.body.style.overflow='';}});
+})();
 </script>
 </body>
 </html>

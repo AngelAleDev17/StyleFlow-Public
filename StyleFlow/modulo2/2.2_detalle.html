@@ -282,7 +282,7 @@
 <body>
 
 <nav class="navbar">
-  <a class="navbar-brand" href="2.1_catalogo.html">Style<span>Flow</span></a>
+  <a class="navbar-brand" href="../../index.html">Style<span>Flow</span></a>
 
   <button class="navbar-toggle" id="navToggle" aria-label="Abrir menú" aria-expanded="false" aria-controls="navLinks">
     <span></span><span></span><span></span>
@@ -616,7 +616,23 @@ function renderISA(tipo, data) {
 }
 
 // ── Add to cart ────────────────────────────────────────────
-function addToCart() {
+async function addToCart() {
+  // Verificar sesión antes de permitir agregar al carrito
+  const { data: { user } } = await sb.auth.getUser();
+  if (!user) {
+    const destino = encodeURIComponent(window.location.pathname + window.location.search);
+    // Toast antes de redirigir
+    const toast = document.createElement('div');
+    toast.textContent = 'Inicia sesión para agregar al carrito';
+    toast.style.cssText = 'position:fixed;bottom:1.25rem;left:50%;transform:translateX(-50%);background:var(--text);color:#fff;padding:0.75rem 1.5rem;border-radius:4px;font-size:0.85rem;z-index:9999;white-space:nowrap;box-shadow:0 4px 16px rgba(0,0,0,0.2)';
+    document.body.appendChild(toast);
+    setTimeout(() => {
+      toast.remove();
+      window.location.replace('../modulo1/1.2_login.html?redirect=' + destino);
+    }, 1200);
+    return;
+  }
+
   const sku = getCurrentSku();
   if (!sku) {
     alert('No hay variantes disponibles para este producto.');
@@ -787,7 +803,19 @@ async function loadProducto() {
   $('vendorAvatar').textContent = (p.vendedor?.nombre_tienda || 'T').charAt(0).toUpperCase();
 }
 
-loadProducto().then(() => { checkFavorito(); updateCartBadge(); });
+loadProducto().then(async () => {
+  checkFavorito();
+  updateCartBadge();
+  // Indicar visualmente si el usuario no está autenticado
+  const { data: { user } } = await sb.auth.getUser();
+  if (!user) {
+    const btn = $('btnAddCart');
+    if (btn) {
+      btn.title = 'Inicia sesión para comprar';
+      btn.style.opacity = '0.75';
+    }
+  }
+});
 </script>
 
 <script>
