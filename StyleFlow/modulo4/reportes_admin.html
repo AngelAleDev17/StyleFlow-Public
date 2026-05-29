@@ -1,0 +1,947 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StyleFlow — Reportes y Analíticas (Admin)</title>
+  <link rel="stylesheet" href="../styles.css">
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <!-- Supabase -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../config.js"></script>
+
+  <style>
+    /* ── KPI Cards ───────────────────────────────────────── */
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1rem;
+      margin-bottom: 2rem;
+    }
+    @media(max-width: 900px) { .kpi-row { grid-template-columns: repeat(2,1fr); } }
+    @media(max-width: 480px) { .kpi-row { grid-template-columns: 1fr; } }
+
+    .kpi-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      padding: 1.25rem 1.4rem;
+      position: relative;
+      overflow: hidden;
+    }
+    .kpi-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      background: var(--terra);
+    }
+    .kpi-card.green::before  { background: var(--success); }
+    .kpi-card.danger::before { background: var(--danger); }
+    .kpi-card.blue::before   { background: #1a6a9a; }
+
+    .kpi-icon  { font-size: 1.4rem; margin-bottom: 0.5rem; }
+    .kpi-label { font-size: 0.68rem; font-weight: 600; text-transform: uppercase;
+                 letter-spacing: 0.13em; color: var(--text-muted); margin-bottom: 0.3rem; }
+    .kpi-value { font-family: 'Playfair Display', serif; font-size: 1.7rem;
+                 font-weight: 700; line-height: 1; color: var(--text); }
+    .kpi-sub   { font-size: 0.72rem; color: var(--text-muted); margin-top: 0.3rem; }
+
+    /* ── Section titles ──────────────────────────────────── */
+    .section-title {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.15rem; font-weight: 600;
+      margin-bottom: 1rem;
+      display: flex; align-items: center; gap: 0.5rem;
+    }
+    .section-title span { color: var(--terra); }
+
+    /* ── Chart grid ──────────────────────────────────────── */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.25rem;
+      margin-bottom: 1.5rem;
+    }
+    @media(max-width: 860px) { .charts-grid { grid-template-columns: 1fr; } }
+
+    .charts-grid.triple {
+      grid-template-columns: 2fr 1fr;
+    }
+    @media(max-width: 860px) { .charts-grid.triple { grid-template-columns: 1fr; } }
+
+    .chart-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      padding: 1.4rem;
+    }
+    .chart-card.full { grid-column: 1 / -1; }
+
+    .chart-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 1.1rem;
+    }
+    .chart-title {
+      font-size: 0.85rem; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.1em;
+      color: var(--text);
+    }
+    .chart-badge {
+      font-size: 0.68rem; font-weight: 600;
+      background: var(--bg-soft); color: var(--text-muted);
+      padding: 0.2rem 0.55rem; border-radius: 2px;
+    }
+    .chart-wrap {
+      position: relative;
+      height: 230px;
+    }
+    .chart-wrap.tall { height: 280px; }
+    .chart-wrap.short { height: 180px; }
+
+    /* ── Ranking table ───────────────────────────────────── */
+    .rank-table { width: 100%; border-collapse: collapse; }
+    .rank-table th {
+      font-size: 0.68rem; font-weight: 600; text-transform: uppercase;
+      letter-spacing: 0.1em; color: var(--text-muted);
+      padding: 0.4rem 0.6rem; border-bottom: 2px solid var(--border);
+      text-align: left;
+    }
+    .rank-table td {
+      font-size: 0.82rem; padding: 0.55rem 0.6rem;
+      border-bottom: 1px solid var(--border-soft);
+      color: var(--text);
+    }
+    .rank-table tr:last-child td { border-bottom: none; }
+    .rank-num {
+      font-family: 'Playfair Display', serif;
+      font-weight: 700; color: var(--terra); font-size: 1rem;
+    }
+    .rank-bar-wrap { height: 5px; background: var(--bg-soft); border-radius: 2px; margin-top: 3px; }
+    .rank-bar      { height: 5px; background: var(--terra); border-radius: 2px; }
+    .rank-bar.green { background: var(--success); }
+
+    /* ── Period tabs ─────────────────────────────────────── */
+    .period-tabs {
+      display: flex; gap: 0.4rem; margin-bottom: 1.5rem;
+    }
+    .period-btn {
+      padding: 0.4rem 0.9rem; font-size: 0.78rem; font-weight: 500;
+      border: 1.5px solid var(--border); background: none;
+      color: var(--text-muted); cursor: pointer; border-radius: 2px;
+      transition: all 0.2s;
+    }
+    .period-btn.active {
+      background: var(--text); color: #fff; border-color: var(--text);
+    }
+    .period-btn:hover:not(.active) { border-color: var(--terra); color: var(--terra); }
+
+    /* ── Export row ──────────────────────────────────────── */
+    .export-row {
+      display: flex; gap: 0.5rem; justify-content: flex-end; margin-bottom: 1rem;
+    }
+
+    /* ── Loading skeleton ────────────────────────────────── */
+    .skeleton {
+      background: linear-gradient(90deg, var(--bg-soft) 25%, var(--border-soft) 50%, var(--bg-soft) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.4s infinite;
+      border-radius: 2px;
+    }
+    @keyframes shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
+
+    /* ── Status badge ────────────────────────────────────── */
+    .badge {
+      display: inline-block; font-size: 0.68rem; font-weight: 600;
+      padding: 0.18rem 0.5rem; border-radius: 2px;
+    }
+    .s-PENDIENTE   { background:rgba(196,110,67,0.12); color:var(--terra-dark); }
+    .s-PROCESADO   { background:rgba(45,106,79,0.12);  color:var(--success); }
+    .s-FALLIDO     { background:rgba(155,34,38,0.1);   color:var(--danger); }
+    .s-REEMBOLSADO { background:rgba(41,130,189,0.12); color:#1a6a9a; }
+
+    /* ── Divider ─────────────────────────────────────────── */
+    .section-divider {
+      height: 1px; background: var(--border);
+      margin: 2rem 0;
+    }
+
+    /* ── No-data message ─────────────────────────────────── */
+    .no-data {
+      text-align: center; color: var(--text-muted);
+      font-size: 0.85rem; padding: 2rem 0;
+    }
+
+    /* ── Toast ───────────────────────────────────────────── */
+    .toast {
+      position: fixed; bottom: 2rem; right: 2rem;
+      background: var(--text); color: #fff;
+      padding: 0.75rem 1.25rem; border-radius: 2px;
+      font-size: 0.85rem; font-weight: 500;
+      opacity: 0; transform: translateY(10px);
+      transition: all 0.3s; z-index: 400;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    /* ── Trend indicator ─────────────────────────────────── */
+    .trend { font-size: 0.72rem; margin-top: 0.2rem; }
+    .trend.up   { color: var(--success); }
+    .trend.down { color: var(--danger); }
+  </style>
+</head>
+<body>
+
+<!-- Navbar -->
+<nav class="navbar">
+  <a class="navbar-brand" href="../../index.html">Style<span>Flow</span></a>
+  <button class="navbar-toggle" id="navToggle" aria-label="Abrir menú" aria-expanded="false" aria-controls="navLinks">
+    <span></span><span></span><span></span>
+  </button>
+  <ul class="navbar-links" id="navLinks" role="list">
+    <li><a href="../modulo2/2.1_catalogo.html">Catálogo</a></li>
+    <li><a href="../modulo4/4.3_panel_admin.html">Panel Pagos</a></li>
+    <li><a href="reportes_admin.html" class="active">Reportes</a></li>
+  </ul>
+</nav>
+
+<div class="loading-overlay" id="loading"><div class="spinner"></div></div>
+<div class="toast" id="toast"></div>
+
+<div class="container page-wrapper">
+
+  <!-- Header -->
+  <div class="page-header">
+    <div class="eyebrow">Admin · Analíticas · Dashboard</div>
+    <h1>Reportes y Gráficas</h1>
+    <p>Visualización general de ventas, productos, pagos, devoluciones y entregas</p>
+  </div>
+
+  <!-- Period selector -->
+  <div class="period-tabs">
+    <button class="period-btn active" data-p="7">7 días</button>
+    <button class="period-btn" data-p="30">30 días</button>
+    <button class="period-btn" data-p="90">90 días</button>
+    <button class="period-btn" data-p="365">1 año</button>
+    <button class="period-btn" data-p="0">Todo</button>
+  </div>
+
+  <!-- ── KPIs ─────────────────────────────────────────────── -->
+  <div class="kpi-row">
+    <div class="kpi-card green">
+      <div class="kpi-icon">💰</div>
+      <div class="kpi-label">Ingresos totales</div>
+      <div class="kpi-value" id="kpiIngresos">—</div>
+      <div class="kpi-sub" id="kpiIngresosOrden">— órdenes pagadas</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-icon">🛍️</div>
+      <div class="kpi-label">Órdenes</div>
+      <div class="kpi-value" id="kpiOrdenes">—</div>
+      <div class="kpi-sub" id="kpiOrdenesDetalle">— procesadas</div>
+    </div>
+    <div class="kpi-card blue">
+      <div class="kpi-icon">📦</div>
+      <div class="kpi-label">Productos activos</div>
+      <div class="kpi-value" id="kpiProductos">—</div>
+      <div class="kpi-sub" id="kpiProductosCat">— categorías</div>
+    </div>
+    <div class="kpi-card danger">
+      <div class="kpi-icon">↩️</div>
+      <div class="kpi-label">Devoluciones</div>
+      <div class="kpi-value" id="kpiDevoluciones">—</div>
+      <div class="kpi-sub" id="kpiDevolucionesTasa">tasa de retorno</div>
+    </div>
+  </div>
+
+  <!-- ── SECCIÓN 1: Ventas ─────────────────────────────────── -->
+  <div class="section-title"><span>01</span> Reporte de Ventas</div>
+
+  <div class="charts-grid triple">
+    <!-- Ventas por día (línea) -->
+    <div class="chart-card">
+      <div class="chart-header">
+        <span class="chart-title">Ingresos por día</span>
+        <span class="chart-badge" id="badgeVentas">cargando…</span>
+      </div>
+      <div class="chart-wrap tall"><canvas id="chartVentasDia"></canvas></div>
+    </div>
+    <!-- Métodos de pago (dona) -->
+    <div class="chart-card">
+      <div class="chart-header">
+        <span class="chart-title">Métodos de pago</span>
+        <span class="chart-badge">distribución</span>
+      </div>
+      <div class="chart-wrap tall"><canvas id="chartMetodos"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Estados de pago (barras horizontales) -->
+  <div class="charts-grid">
+    <div class="chart-card">
+      <div class="chart-header">
+        <span class="chart-title">Estado de pagos</span>
+        <span class="chart-badge">conteo</span>
+      </div>
+      <div class="chart-wrap short"><canvas id="chartEstadosPago"></canvas></div>
+    </div>
+    <!-- Ticket promedio por mes -->
+    <div class="chart-card">
+      <div class="chart-header">
+        <span class="chart-title">Ticket promedio por mes</span>
+        <span class="chart-badge">MXN</span>
+      </div>
+      <div class="chart-wrap short"><canvas id="chartTicket"></canvas></div>
+    </div>
+  </div>
+
+  <div class="section-divider"></div>
+
+  <!-- ── SECCIÓN 2: Productos ───────────────────────────────── -->
+  <div class="section-title"><span>02</span> Reporte de Productos</div>
+
+  <div class="charts-grid triple">
+    <!-- Productos por categoría (barras) -->
+    <div class="chart-card">
+      <div class="chart-header">
+        <span class="chart-title">Productos por categoría</span>
+        <span class="chart-badge">inventario</span>
+      </div>
+      <div class="chart-wrap"><canvas id="chartCategorias"></canvas></div>
+    </div>
+    <!-- Top productos más vendidos -->
+    <div class="chart-card">
+      <div class="chart-header">
+        <span class="chart-title">Top 5 más vendidos</span>
+        <span class="chart-badge">unidades</span>
+      </div>
+      <div id="topProductosTable" style="margin-top:0.5rem">
+        <div class="skeleton" style="height:18px;margin-bottom:8px"></div>
+        <div class="skeleton" style="height:18px;margin-bottom:8px"></div>
+        <div class="skeleton" style="height:18px;margin-bottom:8px"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-divider"></div>
+
+  <!-- ── SECCIÓN 3: Órdenes ─────────────────────────────────── -->
+  <div class="section-title"><span>03</span> Reporte de Órdenes</div>
+
+  <div class="charts-grid">
+    <!-- Órdenes por estado (dona) -->
+    <div class="chart-card">
+      <div class="chart-header">
+        <span class="chart-title">Órdenes por estado</span>
+        <span class="chart-badge">conteo</span>
+      </div>
+      <div class="chart-wrap"><canvas id="chartEstadosOrden"></canvas></div>
+    </div>
+    <!-- Órdenes por día de semana -->
+    <div class="chart-card">
+      <div class="chart-header">
+        <span class="chart-title">Órdenes por día de la semana</span>
+        <span class="chart-badge">promedio</span>
+      </div>
+      <div class="chart-wrap"><canvas id="chartDiaSemana"></canvas></div>
+    </div>
+  </div>
+
+  <div class="section-divider"></div>
+
+  <!-- ── SECCIÓN 4: Devoluciones ────────────────────────────── -->
+  <div class="section-title"><span>04</span> Reporte de Devoluciones</div>
+
+  <div class="charts-grid">
+    <!-- Devoluciones por estado -->
+    <div class="chart-card">
+      <div class="chart-header">
+        <span class="chart-title">Devoluciones por estado</span>
+        <span class="chart-badge">conteo</span>
+      </div>
+      <div class="chart-wrap short"><canvas id="chartDevoluciones"></canvas></div>
+    </div>
+    <!-- Motivos de devolución -->
+    <div class="chart-card">
+      <div class="chart-header">
+        <span class="chart-title">Motivos de devolución</span>
+        <span class="chart-badge">top 5</span>
+      </div>
+      <div id="motivosTable" style="margin-top:0.5rem">
+        <div class="skeleton" style="height:16px;margin-bottom:8px"></div>
+        <div class="skeleton" style="height:16px;margin-bottom:8px"></div>
+        <div class="skeleton" style="height:16px;margin-bottom:8px"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-divider"></div>
+
+  <!-- ── SECCIÓN 5: Envíos ──────────────────────────────────── -->
+  <div class="section-title"><span>05</span> Reporte de Envíos</div>
+
+  <div class="charts-grid triple">
+    <!-- Envíos por estado (barras) -->
+    <div class="chart-card">
+      <div class="chart-header">
+        <span class="chart-title">Envíos por estado</span>
+        <span class="chart-badge">conteo</span>
+      </div>
+      <div class="chart-wrap"><canvas id="chartEnvios"></canvas></div>
+    </div>
+    <!-- Transportistas más usados -->
+    <div class="chart-card">
+      <div class="chart-header">
+        <span class="chart-title">Transportistas</span>
+        <span class="chart-badge">uso</span>
+      </div>
+      <div class="chart-wrap"><canvas id="chartTransportistas"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Export -->
+  <div class="export-row" style="margin-top:1.5rem">
+    <button class="btn btn-outline btn-sm" onclick="exportarResumen()">⬇ Exportar resumen CSV</button>
+    <button class="btn btn-terra btn-sm" onclick="window.print()">🖨 Imprimir reporte</button>
+  </div>
+
+</div><!-- /container -->
+
+<script>
+// ── Paleta StyleFlow para Chart.js ───────────────────────────
+const C = {
+  terra:    '#c46e43',
+  terraL:   'rgba(196,110,67,0.15)',
+  green:    '#2d6a4f',
+  greenL:   'rgba(45,106,79,0.15)',
+  danger:   '#9b2226',
+  dangerL:  'rgba(155,34,38,0.1)',
+  blue:     '#1a6a9a',
+  blueL:    'rgba(41,130,189,0.12)',
+  muted:    '#5d5854',
+  border:   '#cebfa6',
+  text:     '#0c301b',
+  bg:       '#f4f3ef',
+};
+
+const PALETTE = [C.terra, C.green, C.blue, '#8b5e3c', '#a35630', '#1a5c4a', '#c47f5e', '#3d8b6e'];
+
+// Defaults globales Chart.js
+Chart.defaults.font.family = "'DM Sans', sans-serif";
+Chart.defaults.font.size   = 11;
+Chart.defaults.color       = C.muted;
+Chart.defaults.plugins.legend.labels.boxWidth  = 12;
+Chart.defaults.plugins.legend.labels.padding   = 12;
+Chart.defaults.plugins.tooltip.backgroundColor = C.text;
+Chart.defaults.plugins.tooltip.titleColor      = '#fff';
+Chart.defaults.plugins.tooltip.bodyColor       = '#e8e0d6';
+Chart.defaults.plugins.tooltip.cornerRadius    = 2;
+Chart.defaults.plugins.tooltip.padding         = 10;
+
+// ── Helpers ──────────────────────────────────────────────────
+const $   = id => document.getElementById(id);
+const fmt = n  => new Intl.NumberFormat('es-MX',{style:'currency',currency:'MXN',maximumFractionDigits:0}).format(n||0);
+const fmtN= n  => new Intl.NumberFormat('es-MX').format(n||0);
+
+function showToast(msg){
+  const t=$('toast'); t.textContent=msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2800);
+}
+
+// ── Periodo activo ────────────────────────────────────────────
+let activePeriod = 7;
+let charts = {};
+
+document.querySelectorAll('.period-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.period-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    activePeriod = Number(btn.dataset.p);
+    loadAll();
+  });
+});
+
+function dateFilter(){
+  if(activePeriod===0) return null;
+  const d = new Date();
+  d.setDate(d.getDate()-activePeriod);
+  return d.toISOString();
+}
+
+// ── Destroy & recreate chart helper ──────────────────────────
+function makeChart(id, cfg){
+  if(charts[id]) charts[id].destroy();
+  charts[id] = new Chart($(id), cfg);
+}
+
+// ── Loading overlay ──────────────────────────────────────────
+let loads = 0;
+function startLoad(){ if(!loads++) $('loading').style.display='flex'; loads++; }
+function endLoad()  { if(--loads<=0){ loads=0; $('loading').style.display='none'; } }
+
+// ════════════════════════════════════════════════════════════
+//  CARGA DE DATOS
+// ════════════════════════════════════════════════════════════
+async function loadAll(){
+  $('loading').style.display='flex';
+  try {
+    await Promise.all([
+      loadVentas(),
+      loadProductos(),
+      loadOrdenes(),
+      loadDevoluciones(),
+      loadEnvios(),
+    ]);
+  } catch(e){
+    showToast('Error al cargar datos: '+e.message);
+  } finally {
+    $('loading').style.display='none';
+  }
+}
+
+// ── 1. VENTAS ────────────────────────────────────────────────
+async function loadVentas(){
+  let q = sb.from('pago').select('id_pago,monto,metodo,estado,fecha_pago,id_orden');
+  const df = dateFilter();
+  if(df) q = q.gte('fecha_pago', df);
+  const {data, error} = await q;
+  if(error) throw error;
+
+  const pagos = data || [];
+
+  // KPI ingresos
+  const pagados = pagos.filter(p=>p.estado==='PROCESADO');
+  const totalIngresos = pagados.reduce((s,p)=>s+(p.monto||0),0);
+  $('kpiIngresos').textContent  = fmt(totalIngresos);
+  $('kpiIngresosOrden').textContent = `${pagados.length} órdenes pagadas`;
+
+  // Ventas por día
+  const byDay = {};
+  pagados.forEach(p=>{
+    if(!p.fecha_pago) return;
+    const d = p.fecha_pago.slice(0,10);
+    byDay[d] = (byDay[d]||0) + (p.monto||0);
+  });
+  const dias = Object.keys(byDay).sort();
+  const montos = dias.map(d=>byDay[d]);
+
+  $('badgeVentas').textContent = `${fmt(totalIngresos)} total`;
+
+  makeChart('chartVentasDia',{
+    type:'line',
+    data:{
+      labels: dias.map(d=>new Date(d+'T12:00:00').toLocaleDateString('es-MX',{day:'2-digit',month:'short'})),
+      datasets:[{
+        label:'Ingresos (MXN)',
+        data: montos,
+        borderColor: C.terra,
+        backgroundColor: C.terraL,
+        borderWidth: 2,
+        pointRadius: 3,
+        pointBackgroundColor: C.terra,
+        fill: true,
+        tension: 0.4,
+      }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      scales:{
+        x:{ grid:{display:false}, ticks:{maxTicksLimit:8} },
+        y:{ grid:{color:'rgba(0,0,0,0.05)'}, ticks:{callback:v=>fmt(v)} }
+      },
+      plugins:{ legend:{display:false} }
+    }
+  });
+
+  // Métodos de pago (dona)
+  const byMetodo = {};
+  pagos.forEach(p=>{ byMetodo[p.metodo||'OTRO'] = (byMetodo[p.metodo||'OTRO']||0)+1; });
+  const metLabels = Object.keys(byMetodo);
+  const metCounts = metLabels.map(k=>byMetodo[k]);
+
+  const metNames = {TARJETA_CREDITO:'Tarjeta Crédito',TARJETA_DEBITO:'Tarjeta Débito',
+                    TRANSFERENCIA:'Transferencia',OXXO:'OXXO',PAYPAL:'PayPal',EFECTIVO:'Efectivo'};
+
+  makeChart('chartMetodos',{
+    type:'doughnut',
+    data:{
+      labels: metLabels.map(k=>metNames[k]||k),
+      datasets:[{ data:metCounts, backgroundColor:PALETTE, borderWidth:2, borderColor:'#fff' }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      cutout:'65%',
+      plugins:{ legend:{position:'bottom'} }
+    }
+  });
+
+  // Estados de pago
+  const estados = ['PENDIENTE','PROCESADO','FALLIDO','REEMBOLSADO'];
+  const estColors = [C.terra, C.green, C.danger, C.blue];
+  const estCounts = estados.map(e=>pagos.filter(p=>p.estado===e).length);
+
+  makeChart('chartEstadosPago',{
+    type:'bar',
+    data:{
+      labels:estados,
+      datasets:[{
+        label:'Pagos',
+        data:estCounts,
+        backgroundColor:estColors.map(c=>c+'33'),
+        borderColor:estColors,
+        borderWidth:2, borderRadius:2,
+      }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      indexAxis:'y',
+      scales:{ x:{grid:{color:'rgba(0,0,0,0.05)'}}, y:{grid:{display:false}} },
+      plugins:{ legend:{display:false} }
+    }
+  });
+
+  // Ticket promedio por mes
+  const byMes = {};
+  const byMesN = {};
+  pagados.forEach(p=>{
+    if(!p.fecha_pago) return;
+    const m = p.fecha_pago.slice(0,7);
+    byMes[m]  = (byMes[m]||0)+(p.monto||0);
+    byMesN[m] = (byMesN[m]||0)+1;
+  });
+  const meses = Object.keys(byMes).sort();
+  const tickets = meses.map(m=>byMes[m]/byMesN[m]);
+  const mesLabel = m=>{const [y,mo]=m.split('-');return new Date(+y,+mo-1,1).toLocaleDateString('es-MX',{month:'short',year:'2-digit'});};
+
+  makeChart('chartTicket',{
+    type:'bar',
+    data:{
+      labels:meses.map(mesLabel),
+      datasets:[{
+        label:'Ticket promedio',
+        data:tickets,
+        backgroundColor:C.greenL,
+        borderColor:C.green,
+        borderWidth:2, borderRadius:2,
+      }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      scales:{
+        x:{grid:{display:false}},
+        y:{grid:{color:'rgba(0,0,0,0.05)'}, ticks:{callback:v=>fmt(v)}}
+      },
+      plugins:{ legend:{display:false} }
+    }
+  });
+}
+
+// ── 2. PRODUCTOS ─────────────────────────────────────────────
+async function loadProductos(){
+  // Productos por categoría
+  const [{data:prods},{data:cats},{data:detalles}] = await Promise.all([
+    sb.from('producto').select('id_producto,nombre,categoria,precio'),
+    sb.from('categoria').select('id_categoria,nombre'),
+    sb.from('detalle_orden').select('id_producto,cantidad'),
+  ]);
+
+  const productos  = prods    || [];
+  const categorias = cats     || [];
+  const detallesO  = detalles || [];
+
+  $('kpiProductos').textContent = fmtN(productos.length);
+  $('kpiProductosCat').textContent = `${categorias.length} categorías`;
+
+  // Agrupar por categoría
+  const byCat = {};
+  productos.forEach(p=>{
+    const cat = p.categoria || 'Sin categoría';
+    byCat[cat] = (byCat[cat]||0)+1;
+  });
+  const catLabels = Object.keys(byCat).sort((a,b)=>byCat[b]-byCat[a]);
+  const catCounts = catLabels.map(k=>byCat[k]);
+
+  makeChart('chartCategorias',{
+    type:'bar',
+    data:{
+      labels:catLabels,
+      datasets:[{
+        label:'Productos',
+        data:catCounts,
+        backgroundColor:PALETTE.map(c=>c+'44'),
+        borderColor:PALETTE,
+        borderWidth:2, borderRadius:2,
+      }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      scales:{
+        x:{grid:{display:false}, ticks:{maxRotation:30}},
+        y:{grid:{color:'rgba(0,0,0,0.05)'}, beginAtZero:true}
+      },
+      plugins:{ legend:{display:false} }
+    }
+  });
+
+  // Top 5 más vendidos
+  const ventas = {};
+  detallesO.forEach(d=>{ ventas[d.id_producto] = (ventas[d.id_producto]||0)+(d.cantidad||1); });
+  const sorted = Object.entries(ventas).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  const maxV   = sorted[0]?.[1]||1;
+
+  const topHTML = sorted.length ? sorted.map(([id,qty],i)=>{
+    const prod = productos.find(p=>p.id_producto===id);
+    const name = prod?.nombre || `Producto ${id.slice(0,8)}`;
+    const pct  = Math.round(qty/maxV*100);
+    return `
+      <div style="margin-bottom:0.8rem">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:3px">
+          <span style="font-size:0.82rem;font-weight:500;color:var(--text)">${i+1}. ${name}</span>
+          <span style="font-size:0.75rem;color:var(--text-muted)">${fmtN(qty)} uds</span>
+        </div>
+        <div class="rank-bar-wrap"><div class="rank-bar green" style="width:${pct}%"></div></div>
+      </div>`;
+  }).join('') : '<div class="no-data">Sin datos de ventas aún</div>';
+
+  $('topProductosTable').innerHTML = topHTML;
+}
+
+// ── 3. ÓRDENES ───────────────────────────────────────────────
+async function loadOrdenes(){
+  let q = sb.from('orden').select('id_orden,estado,fecha_orden,total');
+  const df = dateFilter();
+  if(df) q = q.gte('fecha_orden', df);
+  const {data, error} = await q;
+  if(error) throw error;
+
+  const ordenes = data || [];
+  $('kpiOrdenes').textContent = fmtN(ordenes.length);
+  const procesadas = ordenes.filter(o=>['CONFIRMADO','ENVIADO','ENTREGADO'].includes(o.estado)).length;
+  $('kpiOrdenesDetalle').textContent = `${procesadas} procesadas`;
+
+  // Por estado
+  const estadosOrden = ['PENDIENTE','CONFIRMADO','ENVIADO','ENTREGADO','CANCELADO'];
+  const estColors2   = [C.terra, C.blue, '#8b5e3c', C.green, C.danger];
+  const estCounts2   = estadosOrden.map(e=>ordenes.filter(o=>o.estado===e).length);
+
+  makeChart('chartEstadosOrden',{
+    type:'doughnut',
+    data:{
+      labels:estadosOrden,
+      datasets:[{ data:estCounts2, backgroundColor:PALETTE, borderWidth:2, borderColor:'#fff' }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      cutout:'60%',
+      plugins:{ legend:{position:'bottom'} }
+    }
+  });
+
+  // Por día de la semana
+  const diasSemana = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+  const countsDia  = new Array(7).fill(0);
+  ordenes.forEach(o=>{
+    if(!o.fecha_orden) return;
+    countsDia[new Date(o.fecha_orden).getDay()]++;
+  });
+
+  makeChart('chartDiaSemana',{
+    type:'bar',
+    data:{
+      labels:diasSemana,
+      datasets:[{
+        label:'Órdenes',
+        data:countsDia,
+        backgroundColor:countsDia.map((_,i)=>i===0||i===6 ? C.terraL : C.greenL),
+        borderColor:countsDia.map((_,i)=>i===0||i===6 ? C.terra : C.green),
+        borderWidth:2, borderRadius:2,
+      }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      scales:{
+        x:{grid:{display:false}},
+        y:{grid:{color:'rgba(0,0,0,0.05)'}, beginAtZero:true}
+      },
+      plugins:{ legend:{display:false} }
+    }
+  });
+}
+
+// ── 4. DEVOLUCIONES ──────────────────────────────────────────
+async function loadDevoluciones(){
+  let q = sb.from('devolucion').select('id_devolucion,estado,motivo,fecha_solicitud,reembolso_monto');
+  const df = dateFilter();
+  if(df) q = q.gte('fecha_solicitud', df);
+  const {data, error} = await q;
+  if(error) throw error;
+
+  const devs = data || [];
+  $('kpiDevoluciones').textContent = fmtN(devs.length);
+
+  // Tasa: devs / ordenes (aprox con datos cargados)
+  $('kpiDevolucionesTasa').textContent = devs.length ? `${devs.length} solicitudes` : '0 solicitudes';
+
+  // Por estado
+  const estadosDev = ['SOLICITADA','EN_REVISION','APROBADA','RECHAZADA','COMPLETADA'];
+  const coloresDev  = [C.terra, C.blue, C.green, C.danger, C.muted];
+  const countsDev   = estadosDev.map(e=>devs.filter(d=>d.estado===e).length);
+
+  makeChart('chartDevoluciones',{
+    type:'bar',
+    data:{
+      labels:estadosDev.map(e=>e.replace('_',' ')),
+      datasets:[{
+        label:'Devoluciones',
+        data:countsDev,
+        backgroundColor:coloresDev.map(c=>c+'33'),
+        borderColor:coloresDev,
+        borderWidth:2, borderRadius:2,
+      }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      scales:{
+        x:{grid:{display:false}, ticks:{maxRotation:20}},
+        y:{grid:{color:'rgba(0,0,0,0.05)'}, beginAtZero:true}
+      },
+      plugins:{ legend:{display:false} }
+    }
+  });
+
+  // Motivos top 5
+  const byMotivo = {};
+  devs.forEach(d=>{
+    const m = (d.motivo||'Sin especificar').slice(0,40);
+    byMotivo[m] = (byMotivo[m]||0)+1;
+  });
+  const sorted = Object.entries(byMotivo).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  const maxM   = sorted[0]?.[1]||1;
+
+  const motivHTML = sorted.length ? sorted.map(([mot,cnt],i)=>{
+    const pct = Math.round(cnt/maxM*100);
+    return `
+      <div style="margin-bottom:0.75rem">
+        <div style="display:flex;justify-content:space-between;margin-bottom:3px">
+          <span style="font-size:0.8rem;color:var(--text)">${i+1}. ${mot}</span>
+          <span style="font-size:0.75rem;color:var(--text-muted)">${cnt}</span>
+        </div>
+        <div class="rank-bar-wrap"><div class="rank-bar" style="width:${pct}%"></div></div>
+      </div>`;
+  }).join('') : '<div class="no-data">Sin devoluciones en este período</div>';
+
+  $('motivosTable').innerHTML = motivHTML;
+}
+
+// ── 5. ENVÍOS ────────────────────────────────────────────────
+async function loadEnvios(){
+  let q = sb.from('envio').select('id_envio,estado,transportista,fecha_estimada_entrega,fecha_real_entrega');
+  const df = dateFilter();
+  if(df) q = q.gte('created_at', df).order('created_at',{ascending:false}).limit(2000);
+  const {data, error} = await q;
+  if(error && error.code!=='42703') throw error; // ignore missing created_at col
+
+  // fallback without date filter if col missing
+  let envios = data || [];
+  if(!envios.length && df){
+    const {data:all} = await sb.from('envio').select('id_envio,estado,transportista,fecha_estimada_entrega,fecha_real_entrega');
+    envios = all || [];
+  }
+
+  // Por estado
+  const estadosEnv = ['PREPARANDO','EN_CAMINO','ENTREGADO','FALLIDO'];
+  const coloresEnv  = [C.blue, C.terra, C.green, C.danger];
+  const countsEnv   = estadosEnv.map(e=>envios.filter(v=>v.estado===e).length);
+
+  makeChart('chartEnvios',{
+    type:'bar',
+    data:{
+      labels:estadosEnv.map(e=>e.replace('_',' ')),
+      datasets:[{
+        label:'Envíos',
+        data:countsEnv,
+        backgroundColor:coloresEnv.map(c=>c+'33'),
+        borderColor:coloresEnv,
+        borderWidth:2, borderRadius:2,
+      }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      scales:{
+        x:{grid:{display:false}},
+        y:{grid:{color:'rgba(0,0,0,0.05)'}, beginAtZero:true}
+      },
+      plugins:{ legend:{display:false} }
+    }
+  });
+
+  // Transportistas
+  const byT = {};
+  envios.forEach(v=>{ byT[v.transportista||'Sin asignar']=(byT[v.transportista||'Sin asignar']||0)+1; });
+  const tLabels = Object.keys(byT).sort((a,b)=>byT[b]-byT[a]).slice(0,6);
+  const tCounts = tLabels.map(k=>byT[k]);
+
+  makeChart('chartTransportistas',{
+    type:'doughnut',
+    data:{
+      labels:tLabels,
+      datasets:[{ data:tCounts, backgroundColor:PALETTE, borderWidth:2, borderColor:'#fff' }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      cutout:'60%',
+      plugins:{ legend:{position:'bottom'} }
+    }
+  });
+}
+
+// ── Export resumen CSV ────────────────────────────────────────
+async function exportarResumen(){
+  try {
+    const [{data:pagos},{data:ordenes},{data:devs},{data:envios}] = await Promise.all([
+      sb.from('pago').select('estado,monto'),
+      sb.from('orden').select('estado'),
+      sb.from('devolucion').select('estado'),
+      sb.from('envio').select('estado'),
+    ]);
+
+    const ingresos = (pagos||[]).filter(p=>p.estado==='PROCESADO').reduce((s,p)=>s+(p.monto||0),0);
+    const lineas = [
+      ['Sección','Métrica','Valor'],
+      ['Ventas','Ingresos totales',ingresos.toFixed(2)],
+      ['Ventas','Pagos procesados',(pagos||[]).filter(p=>p.estado==='PROCESADO').length],
+      ['Ventas','Pagos pendientes',(pagos||[]).filter(p=>p.estado==='PENDIENTE').length],
+      ['Ventas','Pagos fallidos',(pagos||[]).filter(p=>p.estado==='FALLIDO').length],
+      ['Órdenes','Total órdenes',(ordenes||[]).length],
+      ['Órdenes','Entregadas',(ordenes||[]).filter(o=>o.estado==='ENTREGADO').length],
+      ['Órdenes','Canceladas',(ordenes||[]).filter(o=>o.estado==='CANCELADO').length],
+      ['Devoluciones','Total devoluciones',(devs||[]).length],
+      ['Devoluciones','Aprobadas',(devs||[]).filter(d=>d.estado==='APROBADA').length],
+      ['Envíos','Total envíos',(envios||[]).length],
+      ['Envíos','Entregados',(envios||[]).filter(e=>e.estado==='ENTREGADO').length],
+    ];
+
+    const csv = lineas.map(r=>r.join(',')).join('\n');
+    const blob = new Blob([csv],{type:'text/csv'});
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement('a');
+    a.href=url; a.download=`styleflow_reportes_${new Date().toISOString().slice(0,10)}.csv`;
+    a.click(); URL.revokeObjectURL(url);
+    showToast('✓ Resumen exportado');
+  } catch(e){
+    showToast('Error al exportar: '+e.message);
+  }
+}
+
+// ── Hamburger nav ─────────────────────────────────────────────
+(function(){
+  var t=document.getElementById('navToggle'),l=document.getElementById('navLinks');
+  if(!t||!l)return;
+  t.addEventListener('click',function(){var o=l.classList.toggle('open');t.classList.toggle('open',o);t.setAttribute('aria-expanded',o);document.body.style.overflow=o?'hidden':'';});
+  l.querySelectorAll('a').forEach(function(a){a.addEventListener('click',function(){l.classList.remove('open');t.classList.remove('open');t.setAttribute('aria-expanded','false');document.body.style.overflow='';});});
+  document.addEventListener('click',function(e){if(!t.contains(e.target)&&!l.contains(e.target)){l.classList.remove('open');t.classList.remove('open');t.setAttribute('aria-expanded','false');document.body.style.overflow='';}});
+})();
+
+// ── Init ──────────────────────────────────────────────────────
+loadAll();
+</script>
+</body>
+</html>
