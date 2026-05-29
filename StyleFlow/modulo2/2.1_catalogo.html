@@ -445,35 +445,18 @@
 // ── HuggingFace Image Fallback ────────────────────────────────
 // Cuando una imagen de la BD falla, obtiene una imagen real de
 // datasets de moda en HuggingFace (API pública, sin API key)
-const HF_DATASETS = {
-  ROPA:      { dataset: 'safeei/processed_womenstops_dataset',  total: 2850 },
-  CALZADO:   { dataset: 'safeei/processed_womenstops_dataset',  total: 2850 },
-  ACCESORIO: { dataset: 'safeei/processed_womenstops_dataset',  total: 2850 },
-  BELLEZA:   { dataset: 'safeei/processed_womenstshirt_dataset', total: 180 },
-};
-const HF_CACHE = {};
-
-async function hfFallbackImage(imgEl, tipo, seed) {
-  const key = tipo + '_' + seed;
-  if (HF_CACHE[key]) { imgEl.src = HF_CACHE[key]; return; }
-
-  const ds = HF_DATASETS[tipo] || HF_DATASETS.ROPA;
-  const offset = Math.abs(seed) % ds.total;
-  const url = `https://datasets-server.huggingface.co/rows?dataset=${ds.dataset}&config=default&split=train&offset=${offset}&length=1`;
-
-  try {
-    const res = await fetch(url);
-    const data = await res.json();
-    const imgSrc = data?.rows?.[0]?.row?.image?.src;
-    if (imgSrc) {
-      HF_CACHE[key] = imgSrc;
-      imgEl.src = imgSrc;
-    } else {
-      imgEl.src = 'https://placehold.co/640x800/ebdcd0/0c301b?text=' + encodeURIComponent(tipo);
-    }
-  } catch(e) {
-    imgEl.src = 'https://placehold.co/640x800/ebdcd0/0c301b?text=' + encodeURIComponent(tipo);
-  }
+// Fallback simple cuando la imagen del bucket no carga
+function hfFallbackImage(imgEl, tipo, seed) {
+  const colores = {
+    ROPA:      'f2e8df/5c3d2e',
+    CALZADO:   'e8f0f2/1a3a4a',
+    ACCESORIO: 'f0ede8/3a2e1a',
+    BELLEZA:   'fceef5/4a1a2e'
+  };
+  const col   = colores[tipo] || 'f5f5f5/333333';
+  const label = {ROPA:'Ropa',CALZADO:'Calzado',ACCESORIO:'Accesorio',BELLEZA:'Belleza'}[tipo] || tipo;
+  imgEl.src    = `https://placehold.co/640x800/${col}?text=${encodeURIComponent(label)}`;
+  imgEl.onerror = null;
 }
 
 // Genera un seed numérico estable desde un string (UUID del producto)
