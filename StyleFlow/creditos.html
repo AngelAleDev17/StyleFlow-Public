@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Créditos — StyleFlow</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .cr-wrap { max-width: 760px; margin: 3rem auto; padding: 0 1.25rem 4rem; }
+    .cr-brand { text-align: center; margin-bottom: 2.5rem; }
+    .cr-logo { font-family: 'Playfair Display', serif; font-size: 2.2rem; font-weight: 700; color: var(--text); letter-spacing: 0.04em; }
+    .cr-logo span { color: var(--terra); }
+    .cr-tagline { font-size: 0.78rem; color: var(--text-muted); margin-top: 4px; letter-spacing: 0.18em; text-transform: uppercase; }
+    .cr-divider { border: none; border-top: 1px solid var(--border); margin: 2rem 0; }
+    .cr-section-label { font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.2em; color: var(--text-muted); margin-bottom: 1.25rem; }
+
+    /* Asesora */
+    .cr-advisor {
+      background: var(--bg-soft); border: 1px solid var(--border);
+      border-radius: 12px; padding: 1.5rem;
+      display: flex; align-items: center; gap: 1.25rem;
+      margin-bottom: 2rem;
+    }
+    .cr-advisor-avatar {
+      width: 60px; height: 60px; border-radius: 50%;
+      background: var(--terra); color: #fff;
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'Playfair Display', serif;
+      font-size: 1.2rem; font-weight: 700; flex-shrink: 0;
+    }
+    .cr-advisor-name { font-size: 1.05rem; font-weight: 700; color: var(--text); margin: 0 0 4px; }
+    .cr-advisor-role { font-size: 0.85rem; color: var(--terra); font-weight: 600; margin: 0 0 4px; }
+    .cr-advisor-inst { font-size: 0.78rem; color: var(--text-muted); margin: 0; }
+
+    /* Cards equipo */
+    .cr-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1rem; }
+    .cr-card {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 1.25rem;
+      display: flex; align-items: flex-start; gap: 1rem;
+      transition: border-color 0.2s, transform 0.2s;
+    }
+    .cr-card:hover { border-color: var(--terra); transform: translateY(-2px); }
+    .cr-avatar {
+      width: 44px; height: 44px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.8rem; font-weight: 700; flex-shrink: 0;
+    }
+    .av1 { background: #e6f9f2; color: #085041; }
+    .av2 { background: #eeedfe; color: #3c3489; }
+    .av3 { background: #e6f1fb; color: #0c447c; }
+    .av4 { background: #faece7; color: #712b13; }
+    .cr-name { font-size: 0.9rem; font-weight: 700; color: var(--text); margin: 0 0 3px; }
+    .cr-role { font-size: 0.78rem; color: var(--terra); font-weight: 600; margin: 0 0 6px; }
+    .cr-badge {
+      display: inline-block; font-size: 0.68rem; font-weight: 600;
+      padding: 2px 8px; border-radius: 20px; margin-bottom: 6px;
+    }
+    .bd1 { background: #e6f9f2; color: #085041; }
+    .bd2 { background: #eeedfe; color: #3c3489; }
+    .bd3 { background: #e6f1fb; color: #0c447c; }
+    .bd4 { background: #faece7; color: #712b13; }
+    .cr-resp { font-size: 0.78rem; color: var(--text-muted); margin: 0; line-height: 1.5; }
+
+    /* Footer */
+    .cr-footer { text-align: center; margin-top: 2.5rem; font-size: 0.78rem; color: var(--text-muted); line-height: 1.8; }
+
+    @media (max-width: 520px) {
+      .cr-advisor { flex-direction: column; text-align: center; }
+      .cr-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <nav class="navbar">
+    <a class="navbar-brand" href="../index.html">Style<span>Flow</span></a>
+    <ul class="navbar-links">
+      <li><a href="modulo2/2.1_catalogo.html">Catálogo</a></li>
+      <li><a href="modulo1/1.2_login.html">Iniciar sesión</a></li>
+    </ul>
+  </nav>
+
+  <div class="cr-wrap">
+
+    <div class="cr-brand">
+      <div class="cr-logo">Style<span>Flow</span></div>
+      <div class="cr-tagline">Plataforma de moda mexicana · UJAT Campus Chontalpa</div>
+    </div>
+
+    <hr class="cr-divider">
+
+    <p class="cr-section-label">✦ Asesora e idea original</p>
+
+    <div class="cr-advisor">
+      <div class="cr-advisor-avatar">LV</div>
+      <div>
+        <p class="cr-advisor-name">Dra. Laura Beatriz Vidal Turrubiates</p>
+        <p class="cr-advisor-role">Asesora del proyecto · Idea original</p>
+        <p class="cr-advisor-inst">Universidad Juárez Autónoma de Tabasco<br>División Académica Multidisciplinaria de Chontalpa</p>
+      </div>
+    </div>
+
+    <hr class="cr-divider">
+
+    <p class="cr-section-label">✦ Equipo de administración de base de datos</p>
+
+    <div class="cr-grid">
+
+      <div class="cr-card">
+        <div class="cr-avatar av1">JC</div>
+        <div>
+          <p class="cr-name">Junior Concepción García Álvarez</p>
+          <p class="cr-role">Supervisor DBA</p>
+          <span class="cr-badge bd1">Coordinación y entrega</span>
+          <p class="cr-resp">Coordinación de tiempos de entrega, validación de calidad de la documentación y supervisión de la integración final del proyecto.</p>
+        </div>
+      </div>
+
+      <div class="cr-card">
+        <div class="cr-avatar av2">AA</div>
+        <div>
+          <p class="cr-name">Ángel Alegría Vidal</p>
+          <p class="cr-role">DBA Administrador</p>
+          <span class="cr-badge bd2">Seguridad y accesos</span>
+          <p class="cr-resp">Gestión de seguridad, niveles de acceso en Supabase, creación de usuarios y mantenimiento preventivo de la base de datos.</p>
+        </div>
+      </div>
+
+      <div class="cr-card">
+        <div class="cr-avatar av3">JA</div>
+        <div>
+          <p class="cr-name">José Ángel Javier Ruíz</p>
+          <p class="cr-role">DBA de Arquitectura / Documentación</p>
+          <span class="cr-badge bd3">Diseño y documentación</span>
+          <p class="cr-resp">Diseño de la estructura lógica (tablas, relaciones, PK/FK) y redacción de manuales técnicos y lecciones aprendidas.</p>
+        </div>
+      </div>
+
+      <div class="cr-card">
+        <div class="cr-avatar av4">JM</div>
+        <div>
+          <p class="cr-name">José Manuel López Pérez</p>
+          <p class="cr-role">DBA de Disparadores y Programación</p>
+          <span class="cr-badge bd4">Triggers y procedimientos</span>
+          <p class="cr-resp">Desarrollo y testing de Triggers, Funciones y Procedimientos Almacenados que automatizan las reglas de negocio.</p>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="cr-footer">
+      <hr class="cr-divider">
+      Programación de Base de Datos · Ingeniería en Sistemas Computacionales<br>
+      Universidad Juárez Autónoma de Tabasco · División Académica Multidisciplinaria de Chontalpa<br>
+      2025 · Todos los derechos reservados
+    </div>
+
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="styleflow-bot.js"></script>
+
+</body>
+</html>

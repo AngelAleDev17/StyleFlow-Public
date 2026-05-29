@@ -243,6 +243,7 @@
 
     <ul class="navbar-links" id="navLinks" role="list">
       <li><a href="StyleFlow/modulo2/2.1_catalogo.html">Catálogo</a></li>
+      <li><a href="StyleFlow/creditos.html">Créditos</a></li>
       <li><a href="StyleFlow/modulo1/1.2_login.html">Iniciar sesión</a></li>
       <li><a href="StyleFlow/modulo1/1.1_registro.html" class="btn btn-terra btn-sm" style="border-radius:2px;">Registrarse</a></li>
     </ul>
@@ -379,6 +380,33 @@
     </div>
   </section>
 
+  <!-- Créditos banner -->
+  <div style="background:var(--bg-soft);border-top:1px solid var(--border);
+              padding:2rem 1.25rem;text-align:center;">
+    <p style="font-size:0.72rem;font-weight:600;text-transform:uppercase;
+              letter-spacing:0.2em;color:var(--terra);margin-bottom:0.5rem;">
+      ✦ Proyecto académico
+    </p>
+    <p style="font-family:'Playfair Display',serif;font-size:1.1rem;
+              font-weight:600;color:var(--text);margin-bottom:0.25rem;">
+      Programación de Base de Datos · UJAT Campus Chontalpa
+    </p>
+    <p style="font-size:0.82rem;color:var(--text-muted);margin-bottom:1.25rem;">
+      Asesora: Dra. Laura Beatriz Vidal Turrubiates
+    </p>
+    <a href="StyleFlow/creditos.html"
+       style="display:inline-flex;align-items:center;gap:0.5rem;
+              background:var(--text);color:#fff;
+              padding:0.65rem 1.75rem;border-radius:2px;
+              font-size:0.82rem;font-weight:700;letter-spacing:0.1em;
+              text-transform:uppercase;text-decoration:none;
+              transition:opacity .2s;"
+       onmouseover="this.style.opacity='.8'"
+       onmouseout="this.style.opacity='1'">
+      Ver equipo y créditos →
+    </a>
+  </div>
+
   <!-- Footer -->
   <footer class="footer">
     <p class="footer-brand">Style<span>Flow</span></p>
@@ -388,6 +416,7 @@
       <a href="StyleFlow/modulo1/1.1_registro.html">Registro</a>
       <a href="StyleFlow/modulo1/1.2_login.html">Iniciar sesión</a>
       <a href="StyleFlow/modulo3/3.1_carrito.html">Carrito</a>
+      <a href="StyleFlow/creditos.html">Créditos</a>
     </nav>
   </footer>
 
@@ -431,7 +460,6 @@
   <!-- Supabase para contadores dinámicos -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="StyleFlow/config.js"></script>
-  <script src="StyleFlow/styleflow-bot.js"></script>
   <script>
   (function(){
     // Contadores de categorías dinámicos desde Supabase
