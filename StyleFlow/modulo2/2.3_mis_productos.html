@@ -222,7 +222,7 @@
       <option value="ACCESORIO">Accesorio</option>
       <option value="BELLEZA">Belleza</option>
     </select>
-    <a href="2.4_publicar.html" class="btn btn-terra">+ Publicar producto</a>
+    <a href="2.4_publicar.html" class="btn btn-terra" id="btn-publicar" style="display:none">+ Publicar producto</a>
   </div>
 
   <!-- Filtro activo/inactivo -->
@@ -309,8 +309,20 @@ async function getVendedor() {
     return null;
   }
   const { data } = await sb.from('usuario')
-    .select('id_usuario').eq('auth_id', user.id).single();
-  return data?.id_usuario;
+    .select('id_usuario, tipo').eq('auth_id', user.id).single();
+
+  if (!data) return null;
+
+  // Solo vendedores acceden a este panel
+  if (data.tipo !== 'VENDEDOR') {
+    showAlert('Esta sección es solo para vendedores.', 'warning');
+    // Ocultar botón publicar para no-vendedores
+    const btnPublicar = document.querySelector('a[href="2.4_publicar.html"]');
+    if (btnPublicar) btnPublicar.style.display = 'none';
+    return null;
+  }
+
+  return data.id_usuario;
 }
 
 // ── Cargar estadísticas ────────────────────────────────────
@@ -504,9 +516,13 @@ $('tipoFilter').addEventListener('change', e => {
 (async () => {
   ID_VENDEDOR = await getVendedor();
   if (!ID_VENDEDOR) {
-    showAlert('No se encontró vendedor. Configura config.js con tu proyecto.', 'danger');
+    showAlert('No se encontró vendedor. Inicia sesión como vendedor.', 'danger');
     return;
   }
+  // Mostrar botón publicar solo para vendedores
+  const btnPub = document.getElementById('btn-publicar');
+  if (btnPub) btnPub.style.display = '';
+
   await Promise.all([
     loadStats(ID_VENDEDOR),
     loadProductos(ID_VENDEDOR)
