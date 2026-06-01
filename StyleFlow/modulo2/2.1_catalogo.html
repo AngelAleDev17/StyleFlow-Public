@@ -322,9 +322,10 @@
 
   <ul class="navbar-links" id="navLinks" role="list">
     <li><a href="2.1_catalogo.html" class="active">Catálogo</a></li>
-    <li><a href="2.3_mis_productos.html">Mis productos</a></li>
-    <li><a href="2.4_publicar.html">Publicar</a></li>
-    <li><a href="2.6_categorias.html">Categorías</a></li>
+    <li id="nav-mis-productos" style="display:none"><a href="2.3_mis_productos.html">Mis productos</a></li>
+    <li id="nav-publicar" style="display:none"><a href="2.4_publicar.html">Publicar</a></li>
+    <li id="nav-categorias" style="display:none"><a href="2.6_categorias.html">Categorías</a></li>
+    <li id="nav-admin" style="display:none"><a href="../modulo4/4.3_panel_admin.html">Admin</a></li>
     <li id="nav-auth-links">
       <a href="../modulo1/1.2_login.html">Iniciar sesión</a>
     </li>
@@ -839,27 +840,41 @@ async function actualizarNavbar() {
   const { data:{ session } } = await sb.auth.getSession();
 
   if (session) {
-    // Hay sesión — mostrar nombre y opciones de cuenta
-    document.getElementById('nav-auth-links').style.display  = 'none';
+    document.getElementById('nav-auth-links').style.display    = 'none';
     document.getElementById('nav-register-link').style.display = 'none';
-    document.getElementById('nav-user-info').style.display   = 'list-item';
-    document.getElementById('nav-mi-cuenta').style.display   = 'list-item';
-    document.getElementById('nav-logout').style.display      = 'list-item';
+    document.getElementById('nav-user-info').style.display     = 'list-item';
+    document.getElementById('nav-mi-cuenta').style.display     = 'list-item';
+    document.getElementById('nav-logout').style.display        = 'list-item';
 
-    // Obtener nombre del usuario
+    // Obtener datos del usuario
+    let u = null;
     const cached = localStorage.getItem('sf_user');
     if (cached) {
-      const u = JSON.parse(cached);
-      document.getElementById('nav-user-name').textContent = u.nombre || u.email || 'Usuario';
+      u = JSON.parse(cached);
     } else {
       const { data:uData } = await sb.from('usuario')
         .select('nombre, tipo')
         .eq('auth_id', session.user.id)
         .single();
       if (uData) {
-        document.getElementById('nav-user-name').textContent = uData.nombre || 'Usuario';
+        u = uData;
         localStorage.setItem('sf_user', JSON.stringify(uData));
       }
+    }
+
+    if (u) {
+      document.getElementById('nav-user-name').textContent = u.nombre || 'Usuario';
+
+      // Mostrar links según rol
+      if (u.tipo === 'VENDEDOR') {
+        document.getElementById('nav-mis-productos').style.display = 'list-item';
+        document.getElementById('nav-publicar').style.display      = 'list-item';
+        document.getElementById('nav-categorias').style.display    = 'list-item';
+      } else if (u.tipo === 'ADMINISTRADOR') {
+        document.getElementById('nav-categorias').style.display    = 'list-item';
+        document.getElementById('nav-admin').style.display         = 'list-item';
+      }
+      // COMPRADOR: solo ve Catálogo, Mi cuenta y Cerrar sesión
     }
   }
 }
