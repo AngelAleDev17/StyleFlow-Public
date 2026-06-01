@@ -210,40 +210,84 @@ async function registrar(){
   loading(true);
   try {
     // ── Paso 1: Crear en Supabase Auth ────────────────────────
-    const { data:authData, error:authErr } = await sb.auth.signUp({ email, password });
-    if(authErr) throw new Error(authErr.message);
-    const authId = authData?.user?.id || null;
+    const { data:authData, error:authErr } = await sb.auth.signUp({
+      email,
+      password,
+      options: { data: { nombre: nombre } }
+    });
 
-    // ── Paso 2: Insertar en tabla usuario ─────────────────────
-    const { data:usuData, error:usuErr } = await sb.from('usuario').insert({
-      auth_id: authId, nombre, email, telefono,
-      tipo: rolActual, estado: 'ACTIVO', contrasena_hash: '—'
-    }).select('id_usuario').single();
-
-    if(usuErr) throw new Error('No se pudo crear el perfil: ' + usuErr.message);
-    const id = usuData.id_usuario;
-
-    // ── Paso 3: Tabla hija ISA ────────────────────────────────
-    if(rolActual==='COMPRADOR'){
-      const { error:e } = await sb.from('comprador').insert({
-        id_usuario: id, total_compras:0, puntos_fidelidad:0
-      });
-      if(e) throw new Error('Perfil comprador: '+e.message);
-    } else {
-      const { error:e } = await sb.from('vendedor').insert({
-        id_usuario: id,
-        nombre_tienda: $('f_tienda').value.trim(),
-        descripcion_tienda: $('f_desc_tienda').value.trim()||null,
-        comision_pct:10, calificacion_promedio:0,
-        total_ventas:0, tienda_verificada:false
-      });
-      if(e) throw new Error('Perfil vendedor: '+e.message);
+    if(authErr) {
+      let msg = authErr.message;
+      if(msg.includes('User already registered') || msg.includes('already been registered'))
+        msg = 'Ya existe una cuenta con este correo. Intenta iniciar sesión.';
+      else if(msg.includes('Password should be at least'))
+        msg = 'La contraseña debe tener al menos 6 caracteres.';
+      // Mostrar error original de Supabase para diagnóstico
+      throw new Error(msg);
     }
 
+    // El usuario puede quedar sin confirmar si Supabase tiene email confirmation ON
+    // En ambos casos guardamos el perfil en nuestra BD
+    const authId = authData?.user?.id || null;
+    if(!authId) throw new Error('No se pudo obtener el ID de usuario. Intenta de nuevo.');
+
+    // ── Paso 2: Verificar si ya existe perfil (evitar duplicados) ──
+    const { data:existente } = await sb.from('usuario')
+      .select('id_usuario').eq('auth_id', authId).maybeSingle();
+
+    let id;
+    if(existente) {
+      id = existente.id_usuario;
+    } else {
+      // ── Insertar en tabla usuario ──────────────────────────
+      const { data:usuData, error:usuErr } = await sb.from('usuario').insert({
+        auth_id: authId, nombre, email, telefono,
+        tipo: rolActual, estado: 'ACTIVO', contrasena_hash: '—'
+      }).select('id_usuario').single();
+      if(usuErr) throw new Error('No se pudo crear el perfil: ' + usuErr.message);
+      id = usuData.id_usuario;
+
+      // ── Tabla hija ISA ──────────────────────────────────────
+      if(rolActual==='COMPRADOR'){
+        const { error:e } = await sb.from('comprador').insert({
+          id_usuario: id, total_compras:0, puntos_fidelidad:0
+        });
+        if(e && !e.message.includes('duplicate')) throw new Error('Perfil comprador: '+e.message);
+      } else {
+        const { error:e } = await sb.from('vendedor').insert({
+          id_usuario: id,
+          nombre_tienda: $('f_tienda').value.trim(),
+          descripcion_tienda: $('f_desc_tienda').value.trim()||null,
+          comision_pct:10, calificacion_promedio:0,
+          total_ventas:0, tienda_verificada:false
+        });
+        if(e && !e.message.includes('duplicate')) throw new Error('Perfil vendedor: '+e.message);
+      }
+    }
+
+    // ── Intentar login automático si no requiere confirmación ──
+    const necesitaConfirmar = !authData?.user?.email_confirmed_at &&
+                               authData?.user?.confirmation_sent_at;
+
     loading(false);
-    $('successMsg').textContent = authData?.user?.email_confirmed_at
-      ? '¡Tu cuenta está lista! Ya puedes iniciar sesión.'
-      : 'Revisa tu correo y haz clic en el enlace de confirmación antes de iniciar sesión.';
+
+    if(necesitaConfirmar) {
+      $('successMsg').textContent = 'Revisa tu correo y haz clic en el enlace de confirmación antes de iniciar sesión.';
+    } else {
+      // Login automático
+      const { error:loginErr } = await sb.auth.signInWithPassword({ email, password });
+      if(!loginErr) {
+        $('successMsg').textContent = '¡Tu cuenta está lista! Iniciando sesión…';
+        $('successOverlay').classList.add('show');
+        setTimeout(() => {
+          window.location.href = rolActual === 'VENDEDOR'
+            ? '../modulo2/2.3_mis_productos.html'
+            : '../modulo2/2.1_catalogo.html';
+        }, 1500);
+        return;
+      }
+      $('successMsg').textContent = '¡Cuenta creada! Ya puedes iniciar sesión.';
+    }
     $('successOverlay').classList.add('show');
 
   } catch(err){

@@ -325,6 +325,8 @@
     <li><a href="2.3_mis_productos.html">Mis productos</a></li>
     <li><a href="2.4_publicar.html">Publicar</a></li>
     <li><a href="2.6_categorias.html">Categorías</a></li>
+    <li><a href="../modulo1/1.2_login.html">Iniciar sesión</a></li>
+    <li><a href="../modulo1/1.1_registro.html" class="btn btn-terra btn-sm" style="border-radius:2px;">Registrarse</a></li>
   </ul>
 </nav>
 
@@ -549,8 +551,8 @@ function buildQuery() {
 
   if (state.tipo)      q = q.eq('tipo_producto', state.tipo);
   if (state.categoria) q = q.eq('id_categoria',  state.categoria);
-  if (state.precioMin) q = q.gte('precio_base',  state.precioMin);
-  if (state.precioMax) q = q.lte('precio_base',  state.precioMax);
+  if (state.precioMin !== null && state.precioMin !== undefined) q = q.gte('precio_base', state.precioMin);
+  if (state.precioMax !== null && state.precioMax !== undefined) q = q.lte('precio_base', state.precioMax);
   if (state.search)    q = q.ilike('nombre',     `%${state.search}%`);
 
   // Ordenamiento
@@ -724,13 +726,34 @@ $('categoriaSelect').addEventListener('change', e => {
   loadProducts();
 });
 
-// Precio
+// Precio — con validación de negativos y min <= max
 let priceTimer;
 ['precioMin','precioMax'].forEach(id => {
   $(id).addEventListener('input', e => {
+    // Bloquear valores negativos
+    if (e.target.value !== '' && Number(e.target.value) < 0) {
+      e.target.value = 0;
+    }
     clearTimeout(priceTimer);
     priceTimer = setTimeout(() => {
-      state[id === 'precioMin' ? 'precioMin' : 'precioMax'] = e.target.value || null;
+      const val = e.target.value.trim();
+      // Guardar como número o null (nunca cadena vacía)
+      const num = val !== '' ? Number(val) : null;
+      if (id === 'precioMin') state.precioMin = num;
+      else                    state.precioMax = num;
+
+      // Validar que min <= max cuando ambos tienen valor
+      if (state.precioMin !== null && state.precioMax !== null &&
+          state.precioMin > state.precioMax) {
+        $('precioMax').style.borderColor = 'red';
+        $('precioMax').title = 'El máximo debe ser mayor al mínimo';
+        return; // no buscar con valores inválidos
+      } else {
+        $('precioMin').style.borderColor = '';
+        $('precioMax').style.borderColor = '';
+        $('precioMin').title = '';
+        $('precioMax').title = '';
+      }
       state.page = 1;
       loadProducts();
     }, 600);

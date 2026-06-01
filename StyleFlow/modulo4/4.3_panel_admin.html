@@ -305,13 +305,13 @@ function updateKPIs(){
 function filtered(){
   return allPagos.filter(p=>{
     if(estadoF  && p.estado  !== estadoF)  return false;
-    if(metodoF  && p.metodo  !== metodoF)  return false;
+    if(metodoF  && p.metodo.trim() !== metodoF.trim())  return false;
     if(searchF  && !( (p.referencia||'').toLowerCase().includes(searchF) ||
                       (p.id_orden||'').toLowerCase().includes(searchF) ) ) return false;
     if(fechaD   && new Date(p.fecha_pago) < new Date(fechaD))           return false;
     if(fechaH   && new Date(p.fecha_pago) > new Date(fechaH+'T23:59:59')) return false;
-    if(montoMin && Number(p.monto) < montoMin)                          return false;
-    if(montoMax && Number(p.monto) > montoMax)                          return false;
+    if(montoMin !== null && Number(p.monto) < montoMin)  return false;
+    if(montoMax !== null && Number(p.monto) > montoMax)  return false;
     return true;
   });
 }
@@ -453,8 +453,26 @@ $('estadoFilter').addEventListener('change',e=>{ estadoF=e.target.value; current
 $('metodoFilter').addEventListener('change',e=>{ metodoF=e.target.value; currentPage=1; renderTable(); });
 $('fechaDesde').addEventListener('change',e=>{ fechaD=e.target.value; currentPage=1; renderTable(); });
 $('fechaHasta').addEventListener('change',e=>{ fechaH=e.target.value; currentPage=1; renderTable(); });
-$('montoMin').addEventListener('change',e=>{ montoMin=e.target.value?Number(e.target.value):null; currentPage=1; renderTable(); });
-$('montoMax').addEventListener('change',e=>{ montoMax=e.target.value?Number(e.target.value):null; currentPage=1; renderTable(); });
+
+// Monto — usar 'input' para respuesta inmediata + validación
+['montoMin','montoMax'].forEach(id => {
+  $(id).addEventListener('input', e => {
+    // Bloquear negativos
+    if (e.target.value !== '' && Number(e.target.value) < 0) e.target.value = 0;
+    const val = e.target.value.trim();
+    const num = val !== '' ? Number(val) : null;
+    if (id === 'montoMin') montoMin = num;
+    else                   montoMax = num;
+    // Validar min <= max
+    if (montoMin !== null && montoMax !== null && montoMin > montoMax) {
+      $(id).style.borderColor = 'red';
+      return;
+    }
+    $('montoMin').style.borderColor = '';
+    $('montoMax').style.borderColor = '';
+    currentPage = 1; renderTable();
+  });
+});
 
 let st;
 $('searchInput').addEventListener('input',e=>{

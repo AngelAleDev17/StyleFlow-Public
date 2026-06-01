@@ -187,6 +187,9 @@ async function login(){
   const { data, error } = await sb.auth.signInWithPassword({ email, password });
 
   if(error){
+    if(error.message.includes('Invalid login credentials')) { showAlert('Correo o contraseña incorrectos.'); return; }
+    if(error.message.includes('Email not confirmed')) { showAlert('Debes confirmar tu correo. Revisa tu bandeja de entrada.'); return; }
+    if(error.message.includes('Signups not allowed')) { showAlert('Acceso no disponible. Contacta al administrador.'); return; }
     // Si falla auth (seed no usa auth real), intentar login directo por tabla usuario
     const { data:uData } = await sb.from('usuario')
       .select('id_usuario, tipo, estado, nombre')
