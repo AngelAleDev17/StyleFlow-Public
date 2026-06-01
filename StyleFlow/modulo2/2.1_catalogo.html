@@ -325,8 +325,21 @@
     <li><a href="2.3_mis_productos.html">Mis productos</a></li>
     <li><a href="2.4_publicar.html">Publicar</a></li>
     <li><a href="2.6_categorias.html">Categorías</a></li>
-    <li><a href="../modulo1/1.2_login.html">Iniciar sesión</a></li>
-    <li><a href="../modulo1/1.1_registro.html" class="btn btn-terra btn-sm" style="border-radius:2px;">Registrarse</a></li>
+    <li id="nav-auth-links">
+      <a href="../modulo1/1.2_login.html">Iniciar sesión</a>
+    </li>
+    <li id="nav-register-link">
+      <a href="../modulo1/1.1_registro.html" class="btn btn-terra btn-sm" style="border-radius:2px;">Registrarse</a>
+    </li>
+    <li id="nav-user-info" style="display:none">
+      <span style="font-size:0.82rem;color:var(--text-muted);">Hola, <strong id="nav-user-name" style="color:var(--text)"></strong></span>
+    </li>
+    <li id="nav-mi-cuenta" style="display:none">
+      <a href="../modulo1/1.3_perfil.html">Mi cuenta</a>
+    </li>
+    <li id="nav-logout" style="display:none">
+      <button onclick="cerrarSesion()" style="background:none;border:none;cursor:pointer;font-size:0.85rem;color:var(--text-muted);font-family:inherit;">Cerrar sesión</button>
+    </li>
   </ul>
 </nav>
 
@@ -819,6 +832,46 @@ $('sortSelect').addEventListener('change', e => {
     }
   });
 })();
+</script>
+<script>
+// ── Actualizar navbar según sesión ──────────────────────────
+async function actualizarNavbar() {
+  const { data:{ session } } = await sb.auth.getSession();
+
+  if (session) {
+    // Hay sesión — mostrar nombre y opciones de cuenta
+    document.getElementById('nav-auth-links').style.display  = 'none';
+    document.getElementById('nav-register-link').style.display = 'none';
+    document.getElementById('nav-user-info').style.display   = 'list-item';
+    document.getElementById('nav-mi-cuenta').style.display   = 'list-item';
+    document.getElementById('nav-logout').style.display      = 'list-item';
+
+    // Obtener nombre del usuario
+    const cached = localStorage.getItem('sf_user');
+    if (cached) {
+      const u = JSON.parse(cached);
+      document.getElementById('nav-user-name').textContent = u.nombre || u.email || 'Usuario';
+    } else {
+      const { data:uData } = await sb.from('usuario')
+        .select('nombre, tipo')
+        .eq('auth_id', session.user.id)
+        .single();
+      if (uData) {
+        document.getElementById('nav-user-name').textContent = uData.nombre || 'Usuario';
+        localStorage.setItem('sf_user', JSON.stringify(uData));
+      }
+    }
+  }
+}
+
+async function cerrarSesion() {
+  await sb.auth.signOut();
+  localStorage.removeItem('sf_user');
+  sessionStorage.removeItem('sf_user');
+  window.location.href = '../../index.html';
+}
+
+actualizarNavbar();
 </script>
 </body>
 </html>
