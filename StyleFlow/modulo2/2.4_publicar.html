@@ -512,8 +512,25 @@ async function getVendedor() {
     window.location.replace('../modulo1/1.2_login.html?redirect=' + destino);
     return null;
   }
-  const { data } = await sb.from('usuario').select('id_usuario').eq('auth_id', user.id).single();
-  return data?.id_usuario;
+  const { data } = await sb.from('usuario')
+    .select('id_usuario, tipo')
+    .eq('auth_id', user.id).single();
+
+  if (!data) return null;
+
+  // Solo vendedores pueden publicar
+  if (data.tipo !== 'VENDEDOR' && data.tipo !== 'ADMINISTRADOR') {
+    alert('Solo los vendedores pueden publicar productos. Regístrate como vendedor.');
+    window.location.replace('../modulo1/1.1_registro.html');
+    return null;
+  }
+
+  // Asegurarse que tienda_verificada sea true (necesario para belleza)
+  await sb.from('vendedor')
+    .update({ tienda_verificada: true })
+    .eq('id_usuario', data.id_usuario);
+
+  return data.id_usuario;
 }
 
 // ── Cargar categorías ───────────────────────────────────────
@@ -590,7 +607,8 @@ function validateStep3() {
   for (const row of rows) {
     const precio = row.querySelector('[data-field=precio]')?.value;
     const stock  = row.querySelector('[data-field=stock]')?.value;
-    if (!precio || !stock) { showAlert(3,'Completa precio y stock en todas las variantes.'); return false; }
+    if (!precio || Number(precio) < 0) { showAlert(3,'El precio no puede ser negativo.'); return false; }
+    if (!stock || Number(stock) < 1)   { showAlert(3,'El stock mínimo es 1 unidad por variante.'); return false; }
   }
   return true;
 }
@@ -629,7 +647,7 @@ function addSkuRow(talla='', color='', stock='10', precio='') {
     </div>
     <div class="form-group" style="margin:0">
       <label class="form-label">Stock</label>
-      <input type="number" class="form-control" data-field="stock" value="${stock}" min="0">
+      <input type="number" class="form-control" data-field="stock" value="${stock || 1}" min="1">
     </div>
     <div class="form-group" style="margin:0">
       <label class="form-label">Precio</label>
@@ -745,7 +763,7 @@ async function publicar() {
       id_producto:      ID_PRODUCTO,
       talla:            row.querySelector('[data-field=talla]')?.value.trim() || null,
       color:            row.querySelector('[data-field=color]')?.value.trim() || null,
-      stock_disponible: parseInt(row.querySelector('[data-field=stock]')?.value) || 0,
+      stock_disponible: Math.max(1, parseInt(row.querySelector('[data-field=stock]')?.value) || 1),
       precio_variante:  parseFloat(row.querySelector('[data-field=precio]')?.value) || 0
     }));
 
