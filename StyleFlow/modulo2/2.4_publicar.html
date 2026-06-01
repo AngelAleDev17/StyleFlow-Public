@@ -275,7 +275,7 @@
       <div class="grid-2">
         <div class="form-group">
           <label class="form-label">Precio base *</label>
-          <input type="number" id="p1_precio" class="form-control" placeholder="0.00" min="0" step="0.01">
+          <input type="number" id="p1_precio" class="form-control" placeholder="1.00" min="1" step="0.01">
         </div>
         <div class="form-group">
           <label class="form-label">Tipo de producto *</label>
@@ -399,7 +399,7 @@
           </div>
           <div class="form-group">
             <label class="form-label">Volumen (ml)</label>
-            <input type="number" id="bel_vol" class="form-control" placeholder="150" min="0">
+            <input type="number" id="bel_vol" class="form-control" placeholder="50" min="50">
           </div>
           <div class="form-group" style="grid-column:1/-1">
             <label class="form-label">Ingredientes</label>
@@ -593,9 +593,22 @@ function onTipoChange() {
 // ── Validar Paso 1 ──────────────────────────────────────────
 function validateStep1() {
   clearAlert(1);
-  if (!$('p1_nombre').value.trim()) { showAlert(1,'El nombre es obligatorio.'); return false; }
-  if (!$('p1_precio').value || Number($('p1_precio').value) < 0) { showAlert(1,'Ingresa un precio válido.'); return false; }
+  if (!$('p1_nombre').value.trim()) { showAlert(1,'El nombre del producto es obligatorio.'); return false; }
+  if (!$('p1_precio').value || Number($('p1_precio').value) < 1) { showAlert(1,'El precio base debe ser mínimo $1.00.'); return false; }
   if (!$('p1_tipo').value) { showAlert(1,'Selecciona un tipo de producto.'); return false; }
+
+  const desc = $('p1_desc').value.trim();
+  if (!desc || desc.length < 10) { showAlert(1,'La descripción debe tener al menos 10 caracteres.'); return false; }
+  if (!/[a-zA-ZáéíóúÁÉÍÓÚñÑ]/.test(desc)) { showAlert(1,'La descripción debe contener texto, no solo números.'); return false; }
+
+  const tipo = $('p1_tipo').value;
+  if (tipo === 'BELLEZA') {
+    const vol = Number($('bel_vol').value);
+    if (!vol || vol < 50) { showAlert(1,'El volumen debe ser mínimo 50 ml.'); return false; }
+    if (!$('bel_cad').value) { showAlert(1,'La fecha de caducidad es obligatoria para productos de belleza.'); return false; }
+    const hoy = new Date(); hoy.setHours(0,0,0,0);
+    if (new Date($('bel_cad').value) <= hoy) { showAlert(1,'La fecha de caducidad debe ser futura.'); return false; }
+  }
   return true;
 }
 
@@ -639,7 +652,28 @@ function addSkuRow(talla='', color='', stock='10', precio='') {
   div.innerHTML = `
     <div class="form-group" style="margin:0">
       <label class="form-label">Talla</label>
-      <input type="text" class="form-control" data-field="talla" value="${talla}" placeholder="S, M, 38…">
+      <select class="form-control" data-field="talla">
+        <optgroup label="Ropa">
+          <option value="XS" ${talla==='XS'?'selected':''}>XS</option>
+          <option value="S"  ${talla==='S' ?'selected':''}>S</option>
+          <option value="M"  ${talla==='M' ?'selected':''}>M</option>
+          <option value="L"  ${talla==='L' ?'selected':''}>L</option>
+          <option value="XL" ${talla==='XL'?'selected':''}>XL</option>
+          <option value="XXL" ${talla==='XXL'?'selected':''}>XXL</option>
+          <option value="Única" ${talla==='Única'?'selected':''}>Única</option>
+        </optgroup>
+        <optgroup label="Calzado MX">
+          <option value="22" ${talla==='22'?'selected':''}>22</option>
+          <option value="23" ${talla==='23'?'selected':''}>23</option>
+          <option value="24" ${talla==='24'?'selected':''}>24</option>
+          <option value="25" ${talla==='25'?'selected':''}>25</option>
+          <option value="26" ${talla==='26'?'selected':''}>26</option>
+          <option value="27" ${talla==='27'?'selected':''}>27</option>
+          <option value="28" ${talla==='28'?'selected':''}>28</option>
+          <option value="29" ${talla==='29'?'selected':''}>29</option>
+          <option value="30" ${talla==='30'?'selected':''}>30</option>
+        </optgroup>
+      </select>
     </div>
     <div class="form-group" style="margin:0">
       <label class="form-label">Color</label>
@@ -651,7 +685,7 @@ function addSkuRow(talla='', color='', stock='10', precio='') {
     </div>
     <div class="form-group" style="margin:0">
       <label class="form-label">Precio</label>
-      <input type="number" class="form-control" data-field="precio" value="${precio}" min="0" step="0.01" placeholder="0.00">
+      <input type="number" class="form-control" data-field="precio" value="${precio || 1}" min="1" step="0.01" placeholder="1.00">
     </div>
     <button class="btn-icon danger" onclick="removeSkuRow(${id})" title="Eliminar">✕</button>`;
   $('skuList').appendChild(div);
