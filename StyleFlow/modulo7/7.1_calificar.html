@@ -85,6 +85,7 @@
 
       <!-- Estrellas -->
       <div class="form-label">Puntuación *</div>
+      <p style="font-size:0.78rem;color:var(--terra);margin-bottom:0.35rem;font-weight:500;">★ Selecciona una puntuación (obligatorio)</p>
       <div class="stars-row" id="starsRow">
         <button class="star-btn" data-val="1" onclick="setRating(1)">★</button>
         <button class="star-btn" data-val="2" onclick="setRating(2)">★</button>
@@ -119,6 +120,7 @@ function showAlert(msg,type='danger'){ const el=$('alertMsg'); el.className=`ale
 
 function setRating(val){
   puntuacion=val;
+  document.getElementById('starsRow').style.outline = '';
   document.querySelectorAll('.star-btn').forEach(b=>b.classList.toggle('active',parseInt(b.dataset.val)<=val));
   $('starLabel').textContent=STAR_LABELS[val]||'';
 }
@@ -165,7 +167,13 @@ async function loadVendedorInfo(id){
 
 async function enviarCalificacion(){
   if(!ID_ORDEN)   { showAlert('Selecciona una orden.'); return; }
-  if(!puntuacion) { showAlert('Selecciona una puntuación.'); return; }
+  if(!puntuacion || puntuacion < 1) {
+    showAlert('Debes seleccionar al menos 1 estrella para calificar.');
+    document.getElementById('starsRow').style.outline = '2px solid var(--danger)';
+    document.getElementById('starsRow').style.borderRadius = '4px';
+    setTimeout(() => { document.getElementById('starsRow').style.outline = ''; }, 3000);
+    return;
+  }
   if(!ID_VENDEDOR){ showAlert('No se pudo identificar al vendedor.'); return; }
   loading(true);
   const { error }=await sb.from('calificacion').insert({

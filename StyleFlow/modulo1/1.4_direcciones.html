@@ -148,7 +148,7 @@
       <div class="grid-2">
         <div class="form-group">
           <label class="form-label">Código postal *</label>
-          <input type="text" id="f_cp" class="form-control" placeholder="06600" maxlength="5">
+          <input type="text" id="f_cp" class="form-control" placeholder="06600" maxlength="5" inputmode="numeric" oninput="this.value=this.value.replace(/[^0-9]/g,'')" pattern="[0-9]{5}">
         </div>
         <div class="form-group">
           <label class="form-label">País</label>
@@ -253,7 +253,11 @@ async function guardarDireccion(){
   const ciudad=$('f_ciudad').value.trim();
   const estado=$('f_estado').value;
   const cp    =$('f_cp').value.trim();
-  if(!calle||!ciudad||!estado||!cp){ showFormAlert('Completa los campos obligatorios.'); return; }
+  if(!calle)   { showFormAlert('La calle es obligatoria.'); return; }
+  if(!ciudad)  { showFormAlert('La ciudad es obligatoria.'); return; }
+  if(!estado)  { showFormAlert('Selecciona un estado.'); return; }
+  if(!cp)      { showFormAlert('El código postal es obligatorio.'); return; }
+  if(!/^\d{5}$/.test(cp)) { showFormAlert('El código postal debe ser exactamente 5 dígitos numéricos.'); return; }
 
   const predeterminada=$('f_predeterminada').checked;
   if(predeterminada){
