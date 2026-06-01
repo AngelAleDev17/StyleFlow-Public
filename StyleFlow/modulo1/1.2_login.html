@@ -183,41 +183,38 @@ async function login(){
 
   loading(true);
 
-  // Intentar login con Supabase Auth
   const { data, error } = await sb.auth.signInWithPassword({ email, password });
 
   if(error){
-    if(error.message.includes('Invalid login credentials')) { showAlert('Correo o contraseña incorrectos.'); return; }
-    if(error.message.includes('Email not confirmed')) { showAlert('Debes confirmar tu correo. Revisa tu bandeja de entrada.'); return; }
-    if(error.message.includes('Signups not allowed')) { showAlert('Acceso no disponible. Contacta al administrador.'); return; }
-    // Si falla auth (seed no usa auth real), intentar login directo por tabla usuario
-    const { data:uData } = await sb.from('usuario')
-      .select('id_usuario, tipo, estado, nombre')
-      .eq('email', email)
-      .single();
-
     loading(false);
-
-    if(!uData){ showAlert('Correo o contraseña incorrectos.'); return; }
-    if(uData.estado !== 'ACTIVO'){ showAlert(`Tu cuenta está ${uData.estado}. Contacta soporte.`); return; }
-
-    // Guardar en sessionStorage para el modo demo
-    sessionStorage.setItem('sf_user', JSON.stringify(uData));
-    redirectByRole(uData.tipo);
+    if(error.message.includes('Invalid login credentials') ||
+       error.message.includes('invalid_credentials'))
+      { showAlert('Correo o contraseña incorrectos.'); return; }
+    if(error.message.includes('Email not confirmed'))
+      { showAlert('Confirma tu correo antes de iniciar sesión.'); return; }
+    showAlert('Error: ' + error.message);
     return;
   }
 
-  loading(false);
-
-  // Obtener datos del usuario
-  const { data:uData } = await sb.from('usuario')
+  // Auth OK — obtener perfil de la BD
+  const { data:uData, error:uErr } = await sb.from('usuario')
     .select('id_usuario, tipo, estado, nombre')
     .eq('auth_id', data.user.id)
     .single();
 
-  if(!uData){ showAlert('No se encontró el perfil de usuario.'); return; }
-  if(uData.estado !== 'ACTIVO'){ showAlert(`Tu cuenta está ${uData.estado}.`); return; }
+  loading(false);
 
+  if(uErr || !uData){
+    showAlert('No se encontró el perfil. Contacta al administrador.');
+    return;
+  }
+  if(uData.estado !== 'ACTIVO'){
+    showAlert('Tu cuenta está ' + uData.estado + '. Contacta soporte.');
+    return;
+  }
+
+  // Guardar en localStorage (persiste entre páginas, a diferencia de sessionStorage)
+  localStorage.setItem('sf_user', JSON.stringify(uData));
   sessionStorage.setItem('sf_user', JSON.stringify(uData));
   redirectByRole(uData.tipo);
 }
@@ -247,8 +244,14 @@ async function loginGoogle_disabled(){
 (async()=>{
   const { data:{ session } } = await sb.auth.getSession();
   if(session){
-    const { data:uData } = await sb.from('usuario').select('tipo').eq('auth_id',session.user.id).single();
-    if(uData) redirectByRole(uData.tipo);
+    const { data:uData } = await sb.from('usuario')
+      .select('id_usuario, tipo, estado, nombre')
+      .eq('auth_id', session.user.id).single();
+    if(uData && uData.estado === 'ACTIVO'){
+      localStorage.setItem('sf_user', JSON.stringify(uData));
+      sessionStorage.setItem('sf_user', JSON.stringify(uData));
+      redirectByRole(uData.tipo);
+    }
   }
 })();
 </script>
